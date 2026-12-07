@@ -77,7 +77,7 @@ Commit and push to `main`. Railway's connected service automatically builds the 
 
 - Website: https://agriequip-ph-production.up.railway.app
 - Railway project: https://railway.com/project/205d79bb-473c-4a47-a5a0-6be129a94951
-- Workspace: the CLI-authorized account, `lancemalata82@gmail.com` (a different browser account may not see this project).
+- Workspace: the CLI-authorized Railway account (a different browser account may not see this project).
 - Production service: `agriequip-ph`, connected to `Ronelmalata12/agriequip-ph`, branch `main`.
 - Runtime: Node 24, listening on `0.0.0.0` with Railway's injected port (8080 on the verified deployment).
 - Storage: one 500 MB persistent volume mounted at `/data`; one app replica.
@@ -88,3 +88,8 @@ Commit and push to `main`. Railway's connected service automatically builds the 
 - Official Railway MCP was configured for Codex using the absolute installed executable path; restart/reconnect Codex to load it. Deployment itself was completed through the authenticated CLI.
 
 Public verification passed for HTTPS, API health, SPA routing, secure session cookies, administrator login, farmer registration/login, equipment images/catalog, past-date rejection, inclusive pricing, request submission, admin approval, farmer confirmation, pickup, return, status history, logout, and role restrictions. Browser checks covered the live admin dashboard/transactions/equipment management and the farmer catalog/search/rental history, desktop sidebar, tablet navigation, and phone bottom navigation at 320 and 390 CSS pixels. One fictional account and a completed rental labeled DEPLOYMENT VERIFICATION were retained; existing local records were untouched.
+
+
+### GitHub author approval
+
+The connected branch is `main` and pushes trigger Railway deployments. Railway flagged commit author `Ronelmalata12` as an external contributor because the CLI-authorized Railway account is linked to a different GitHub identity. The verified release was approved individually; contributor protection was not disabled. Until `Ronelmalata12` is recognized as a member/linked identity of this Railway workspace, future deployments can pause in `NEEDS_APPROVAL` and must be approved in Railway. Account linking must be completed by the account owner; no paid upgrade or workspace invitation was made by the deployment agent.
