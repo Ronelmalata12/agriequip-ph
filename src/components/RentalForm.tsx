@@ -1,8 +1,9 @@
 import { t } from '../lib/language'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import type { DeliveryDetails, Equipment, FarmerInformation, PickupMethod, Rental } from '../types'
+import type { DeliveryDetails, Equipment, FarmerInformation, PickupMethod } from '../types'
 import { dateLabel, money, rentalDays, today, validateDates } from '../lib/rentals'
+import type { Reservation } from '../lib/apiStore'
 import { checkAvailability, endForDuration, validateRequestDetails } from '../lib/workflow'
 import { validateFarmer } from '../lib/profileStore'
 import { RentalContactDetails } from './RentalContactDetails'
@@ -11,7 +12,7 @@ import { Icon } from './Icon'
 
 export type { RequestDates } from '../lib/workflow'
 
-export function RentalForm({ item, rentals, farmer, onEditProfile, onSubmit, onBack }: { item: Equipment; rentals: Rental[]; farmer: FarmerInformation; onEditProfile: () => void; onSubmit: (dates: RequestDates) => string; onBack: () => void }) {
+export function RentalForm({ item, rentals, farmer, onEditProfile, onSubmit, onBack }: { item: Equipment; rentals: Reservation[]; farmer: FarmerInformation; onEditProfile: () => void; onSubmit: (dates: RequestDates) => Promise<string>; onBack: () => void }) {
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
   const [duration, setDuration] = useState('1')
@@ -19,6 +20,7 @@ export function RentalForm({ item, rentals, farmer, onEditProfile, onSubmit, onB
   const [delivery, setDelivery] = useState<DeliveryDetails>({ address: farmer.farmLocation, landmark: '', preferredTime: '' })
   const [notes, setNotes] = useState('')
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
   const [checked, setChecked] = useState(false)
   const [step, setStep] = useState<'dates' | 'review'>('dates')
   const reviewHeading = useRef<HTMLHeadingElement>(null)
@@ -31,12 +33,15 @@ export function RentalForm({ item, rentals, farmer, onEditProfile, onSubmit, onB
   const validEstimate = days > 0 && !dateError
   const reserved = rentals.filter((r) => r.equipmentId === item.id && ['Approved', 'Confirmed', 'Active'].includes(r.status))
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const validation = checkAvailability(item, dates, rentals) || validateRequestDetails(dates)
     if (validation) { setError(validation); return }
     if (step === 'dates') { setError(''); setStep('review'); return }
-    setError(onSubmit(dates))
+    if (busy) return
+    setBusy(true)
+    setError(await onSubmit(dates))
+    setBusy(false)
   }
 
   const estimate = <div className="estimate"><h3>{t("Rental estimate ")}<span>{t("Estimated prices")}</span></h3>
@@ -64,7 +69,7 @@ export function RentalForm({ item, rentals, farmer, onEditProfile, onSubmit, onB
       <button type="button" className="button secondary full-width" onClick={() => { setChecked(true); setError(availabilityError) }}><Icon name="calendar" size={17} />{t("Check availability")}</button>
       {checked && !availabilityError && <p className="availability-result" role="status"><Icon name="check" size={17} />{t("Available for your selected ")}{days} {days === 1 ? t('day') : t('days')}{t(".")}</p>}
       {reserved.length > 0 && <div className="reserved-dates"><strong>{t("Reserved dates")}</strong>{reserved.map((r) => <p key={r.id}>{dateLabel(r.startDate)}{t(" — ")}{dateLabel(r.endDate)}</p>)}</div>}
-      <label className="pickup-field">{t("Pickup method")}<select name="pickup" aria-label={t("Pickup method")} value={t(pickup)} onChange={(event) => setPickup(event.target.value as PickupMethod)}><option value="Self pickup">{t("Self pickup")}</option><option value="Owner delivery">{t("Owner delivery")}</option></select></label>
+      <label className="pickup-field">{t("Pickup method")}<select name="pickup" aria-label={t("Pickup method")} value={pickup} onChange={(event) => setPickup(event.target.value as PickupMethod)}><option value="Self pickup">{t("Self pickup")}</option><option value="Owner delivery">{t("Owner delivery")}</option></select></label>
       <p className="help-text">{pickup === 'Self pickup' ? t(`Collect from ${item.location}.`) : t('Delivery fee covers one rental within Nasugbu.')}</p>
       {pickup === 'Owner delivery' && <fieldset className="delivery-fields"><legend>{t("Delivery details")}</legend>
         <label>{t("Delivery address")}<textarea aria-label={t("Delivery address")} rows={3} maxLength={250} required value={delivery.address} onChange={e => setDelivery({ ...delivery, address: e.target.value })} placeholder={t("Complete delivery address in Nasugbu")} /></label>
@@ -82,6 +87,6 @@ export function RentalForm({ item, rentals, farmer, onEditProfile, onSubmit, onB
       <p className="review-note"><Icon name="clock" size={18} />{t("After submitting, wait for admin approval. You can then confirm the booking in My Rentals.")}</p>
     </>}
     {(error || (step === 'dates' && dateError)) && <p className="form-error" role="alert">{t(error || dateError)}</p>}
-    <div className="form-actions"><button type="button" className="button secondary" onClick={() => { if (step === 'review') { setStep('dates'); setError('') } else onBack() }}>{step === 'review' ? t('Edit dates') : t('Back to details')}</button><button type="submit" className="button primary">{step === 'review' ? t('Submit request') : t('Review request')} <Icon name="arrow" size={18} /></button></div>
+    <div className="form-actions"><button type="button" className="button secondary" onClick={() => { if (step === 'review') { setStep('dates'); setError('') } else onBack() }}>{step === 'review' ? t('Edit dates') : t('Back to details')}</button><button type="submit" disabled={busy} className="button primary">{step === 'review' ? t('Submit request') : t('Review request')} <Icon name="arrow" size={18} /></button></div>
   </form>
 }

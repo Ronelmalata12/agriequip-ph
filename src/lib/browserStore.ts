@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-// Small shared store for the Web view and the farmer iframe, using native storage events.
+// Browser preference store for language selection only. Business records use the API.
 export function createBrowserStore<T>(key: string, fallback: T, validate: (value: unknown) => value is T) {
   function read() {
     try {
@@ -34,7 +34,7 @@ export function createBrowserStore<T>(key: string, fallback: T, validate: (value
     save(data: T) {
       if (!validate(data)) return 'Please check the information before saving.'
       try { localStorage.setItem(key, JSON.stringify(data)) }
-      catch { return 'Could not save in this browser. Storage may be full or disabled. Try a smaller photo.' }
+      catch { return 'Could not save your language preference. Browser storage may be disabled.' }
       snapshot = { data, warning: '' }
       listeners.forEach(listener => listener())
       return ''

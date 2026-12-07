@@ -1,0 +1,143 @@
+/* The same account workspace adapts to the viewport; no device simulator. */
+html { scroll-behavior: smooth; }
+body { min-width: 320px; }
+fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
+button, summary, .text-button { min-height: 44px; }
+.connection-screen { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 24px; text-align: center; }
+.connection-warning { position: sticky; top: 0; z-index: 100; padding: 10px 20px; background: #fff2ca; color: #594616; text-align: center; }
+.connection-warning button { background: transparent; text-decoration: underline; margin-left: 14px; }
+.saving-indicator { position: fixed; z-index: 200; top: 12px; left: 50%; transform: translateX(-50%); border-radius: 30px; background: #214f3b; color: white; padding: 10px 20px; box-shadow: 0 3px 15px #0002; }
+.is-saving button, .is-saving input[type=submit] { pointer-events: none; }
+.farmer-workspace {
+  --farmer-caption: 12px; --farmer-small: 12px; --farmer-body: 15px; --farmer-title: 18px; --farmer-number: 24px; --farmer-heading: clamp(26px, 3vw, 36px); --farmer-hero: clamp(30px, 4vw, 46px);
+  max-width: none; height: auto; min-height: 100dvh; overflow: visible; margin: 0; padding-bottom: 0;
+}
+.farmer-workspace .farmer-header { order: -3; padding: 14px max(24px, calc((100vw - 1200px) / 2)); gap: 16px; }
+.farmer-workspace .farmer-brand strong { font-size: 22px; }
+.farmer-workspace .farmer-demo-strip { order: -2; padding-inline: max(24px, calc((100vw - 1200px) / 2)); }
+.farmer-workspace .farmer-main { width: 100%; max-width: 1248px; margin: 0 auto; padding: 32px 24px 48px; overflow: visible; flex: 1; }
+.farmer-workspace .farmer-bottom-nav { order: -1; position: sticky; top: 0; z-index: 30; display: flex; justify-content: center; gap: 12px; padding: 8px 20px; border-bottom: 1px solid #dfe6d8; border-top: 0; }
+.farmer-workspace .farmer-bottom-nav button { flex-direction: row; gap: 9px; font-size: 14px; padding: 10px 20px; }
+.farmer-nav-heading { display: none; }
+.farmer-workspace .equipment-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+.farmer-workspace .equipment-picture { height: 210px; }
+.farmer-workspace .equipment-body { padding: 18px; }
+.farmer-workspace .farmer-hero { min-height: 300px; margin-block: 24px; }
+.farmer-workspace .farmer-hero > div { padding: 36px; max-width: 65%; }
+.farmer-workspace .farmer-hero-photo { inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .4; }
+.farmer-workspace .farmer-categories { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; }
+.farmer-workspace .farmer-categories button { padding: 20px 10px; min-height: 100px; }
+.farmer-workspace .farmer-section { margin-top: 30px; }
+.farmer-workspace .farmer-search { max-width: 760px; }
+.farmer-workspace .farmer-filters { max-width: 760px; gap: 16px; }
+.farmer-workspace :is(input, select, textarea) { font-size: 16px; }
+.farmer-workspace .detail-picture { height: clamp(220px, 30vw, 380px); max-width: 860px; }
+.farmer-workspace :is(.rental-form, .farmer-account-card, .farmer-rental-card, .farmer-profile-stats, .booking-summary, .rental-contact-details, .rental-history, .handover-summary) { max-width: 860px; }
+.farmer-workspace .farmer-detail-heading, .farmer-workspace .spec-list { max-width: 860px; }
+.farmer-workspace .farmer-account-card { padding: 24px; }
+.farmer-workspace .rental-form { padding-bottom: 20px; }
+.farmer-workspace .card-bottom { flex-wrap: wrap; gap: 8px; }
+.farmer-workspace .farmer-section-heading { flex-wrap: wrap; gap: 10px; }
+.farmer-workspace .farmer-rental-tabs { flex-wrap: wrap; }
+.farmer-workspace :is(h1, h2, h3, p, dd, .equipment-owner) { overflow-wrap: anywhere; }
+.farmer-workspace .farmer-sticky-action { position: static; width: auto; padding: 20px 0; border: 0; box-shadow: none; }
+.admin-workspace .main-content { min-width: 0; }
+.admin-workspace .topbar { flex-wrap: wrap; height: auto; min-height: 80px; gap: 12px; padding-block: 14px; }
+.admin-workspace .topbar-right { flex-wrap: wrap; gap: 10px; }
+.admin-workspace .sidebar { top: 0; height: 100dvh; }
+.admin-workspace .admin-detail-actions { width: 100%; }
+.admin-workspace :is(.equipment-editor, .owner-editor, .handover-form, .reason-form) :is(input, select, textarea) { font-size: 16px; }
+.admin-workspace .sidebar-backdrop { display: none; }
+/* Desktop uses the same navigation controls as mobile, arranged in a sidebar. */
+@media (min-width: 1025px) {
+  .farmer-workspace {
+    display: grid;
+    grid-template-columns: 236px minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas: "navigation header" "navigation community" "navigation content";
+  }
+  .farmer-workspace .farmer-header { grid-area: header; padding: 20px 32px; }
+  .farmer-workspace .farmer-demo-strip { grid-area: community; padding-inline: 32px; }
+  .farmer-workspace .farmer-main { grid-area: content; padding-inline: 32px; }
+  .farmer-workspace .farmer-bottom-nav {
+    grid-area: navigation;
+    position: sticky;
+    top: 0;
+    align-self: start;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 8px;
+    height: 100dvh;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 32px 16px;
+    border-bottom: 0;
+    border-right: 1px solid #dfe6d8;
+  }
+  .farmer-workspace .farmer-nav-heading {
+    display: block;
+    margin: 8px 12px 18px;
+    color: #68765f;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.5;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .farmer-workspace .farmer-bottom-nav button {
+    justify-content: flex-start;
+    flex-shrink: 0;
+    width: 100%;
+    min-height: 50px;
+    gap: 12px;
+    padding: 12px 16px;
+    text-align: left;
+    border-radius: 10px;
+  }
+  .farmer-workspace .farmer-bottom-nav button:hover { color: #214f3b; background: #f0f4e9; }
+}
+@media (max-width: 1024px) {
+  .farmer-workspace .equipment-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .farmer-workspace .farmer-categories { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .admin-workspace .sidebar-backdrop { display: block; position: fixed; inset: 0; background: #112b2399; z-index: 39; }
+  .admin-workspace .sidebar { z-index: 40; }
+  .admin-workspace .sidebar.sidebar-open { transform: translateX(0); }
+}
+@media (max-width: 600px) {
+  .farmer-workspace { --farmer-body: 14px; --farmer-title: 17px; --farmer-heading: 27px; --farmer-hero: 30px; padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+  .farmer-workspace .farmer-header { order: -3; padding: 10px 16px; }
+  .farmer-workspace .farmer-brand strong { font-size: 20px; }
+  .farmer-workspace .farmer-demo-strip { order: -2; padding: 7px 16px; }
+  .farmer-workspace .farmer-main { padding: 24px 16px; }
+  .farmer-workspace .farmer-bottom-nav { order: initial; position: fixed; bottom: 0; top: auto; left: 0; right: 0; width: 100%; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; padding: 7px 4px max(7px, env(safe-area-inset-bottom)); border-top: 1px solid #dfe6d8; border-bottom: 0; }
+  .farmer-workspace .farmer-bottom-nav button { flex-direction: column; font-size: 11px; padding: 6px 0; gap: 5px; min-height: 52px; }
+  .farmer-workspace .equipment-grid { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .farmer-workspace .equipment-picture { height: 200px; }
+  .farmer-workspace .farmer-hero { min-height: 240px; margin-block: 20px; }
+  .farmer-workspace .farmer-hero > div { padding: 24px 20px; max-width: 82%; }
+  .farmer-workspace .farmer-categories { gap: 8px; }
+  .farmer-workspace .farmer-categories button { min-height: 90px; padding: 14px 6px; font-size: 12px; }
+  .farmer-workspace .farmer-account-card { padding: 18px; }
+  .farmer-workspace .farmer-filters { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .farmer-workspace .farmer-section-heading .text-button { flex-shrink: 1; }
+  .farmer-workspace .booking-summary > div { flex-wrap: wrap; }
+  .farmer-workspace .booking-steps { gap: 7px; font-size: 12px; flex-wrap: wrap; }
+  .admin-workspace .topbar { padding: 12px 16px; }
+  .admin-workspace .topbar-left { width: 100%; }
+  .admin-workspace .topbar-right { justify-content: space-between; width: 100%; }
+  .admin-workspace .breadcrumb { font-size: 12px; }
+  .admin-workspace .content { padding: 20px 16px; }
+  .admin-workspace .admin-role-badge { display: none; }
+  .admin-workspace .page-heading { flex-wrap: wrap; gap: 12px; }
+  .admin-workspace :is(.search-field, .rental-filter, .category-select) { min-width: 0; max-width: 100%; }
+  .admin-workspace :is(input, select, textarea) { max-width: 100%; }
+  .admin-workspace .admin-table { min-width: 790px; }
+}
+
+[hidden] { display: none !important; }
+
+.admin-workspace .sidebar-close { display: none; }
+@media(max-width: 900px) { .admin-workspace .sidebar { overflow-y: auto; } .admin-workspace .sidebar-close { display: inline-flex; align-self: flex-end; flex-shrink: 0; } }

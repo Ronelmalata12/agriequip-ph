@@ -1,6 +1,8 @@
-export type IconName = 'leaf' | 'dashboard' | 'equipment' | 'rentals' | 'owner' | 'pin' | 'search' | 'arrow' | 'menu' | 'close' | 'check' | 'clock' | 'calendar' | 'chevron' | 'phone' | 'monitor' | 'back' | 'tools' | 'truck' | 'harvest' | 'settings' | 'profile' | 'bell'
+export type IconName = 'leaf' | 'dashboard' | 'equipment' | 'rentals' | 'owner' | 'pin' | 'search' | 'arrow' | 'menu' | 'close' | 'check' | 'clock' | 'calendar' | 'chevron' | 'phone' | 'monitor' | 'back' | 'tools' | 'truck' | 'harvest' | 'settings' | 'profile' | 'bell' | 'eye' | 'eye-off'
 
 const paths: Record<IconName, string> = {
+  eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+  'eye-off': 'M3 3l18 18M10.6 5.1 12 5c6.5 0 10 7 10 7a19 19 0 0 1-3 3.7M6.1 6.1A20 20 0 0 0 2 12s3.5 7 10 7c1.8 0 3.4-.5 4.8-1.2M9.9 9.9a3 3 0 0 0 4.2 4.2',
   bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4',
   leaf: 'M20 3c-8-1-15 1-15 8a6 6 0 0 0 6 6c7 0 9-6 9-14ZM4 21l11-11M9 16v-5m0 5h5',
   dashboard: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',

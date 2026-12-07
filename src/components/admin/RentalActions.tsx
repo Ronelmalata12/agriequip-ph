@@ -18,16 +18,16 @@ function HandoverForm({ pickup, onSave }: { pickup: boolean; onSave: (details: T
   </form>
 }
 
-export function RentalActions({ rental, onUpdate }: { rental: Rental; onUpdate: (status: RentalStatus, details?: TransitionDetails) => void }) {
+export function RentalActions({ rental, onUpdate, busy }: { busy: boolean; rental: Rental; onUpdate: (status: RentalStatus, details?: TransitionDetails) => void }) {
   const [rejecting, setRejecting] = useState(false)
   const [reason, setReason] = useState('')
   const [note, setNote] = useState('')
   function reject(event: FormEvent<HTMLFormElement>) { event.preventDefault(); onUpdate('Rejected', { reason, note }) }
-  return <div className="admin-detail-actions">
+  return <fieldset disabled={busy} className="admin-detail-actions">
     {rental.status === 'Pending' && <><label className="action-note">{t('Admin note (optional)')}<textarea aria-label={t('Admin note (optional)')} maxLength={600} rows={2} value={note} onChange={event => setNote(event.target.value)} /></label><button className="button primary" onClick={() => onUpdate('Approved', { note })}>{t('Approve request')}</button><button className="button secondary danger" onClick={() => setRejecting(!rejecting)}>{t('Reject request')}</button>{rejecting && <form className="reason-form" noValidate onSubmit={reject}><label>{t('Rejection reason')}<textarea aria-label={t('Rejection reason')} required maxLength={600} rows={3} value={reason} onChange={event => setReason(event.target.value)} /></label><button className="button secondary danger" type="submit">{t('Confirm rejection')}</button></form>}</>}
-    {rental.status === 'Approved' && <p>{t('Awaiting farmer confirmation in Mobile → My Rentals.')}</p>}
+    {rental.status === 'Approved' && <p>{t('Awaiting farmer confirmation in My Rentals.')}</p>}
     {rental.status === 'Confirmed' && <HandoverForm pickup onSave={details => onUpdate('Active', details)} />}
     {rental.status === 'Active' && <HandoverForm key="return" pickup={false} onSave={details => onUpdate('Completed', details)} />}
     {['Completed', 'Rejected', 'Cancelled'].includes(rental.status) && <p>{t('This record is retained for reference.')}</p>}
-  </div>
+  </fieldset>
 }

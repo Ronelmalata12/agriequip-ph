@@ -9,9 +9,9 @@ import { Modal } from '../Modal'
 function OwnerEditor({ owner, onClose, onSaved }: { owner: OwnerRecord; onClose: () => void; onSaved: () => void }) {
   const [draft, setDraft] = useState(owner)
   const [error, setError] = useState('')
-  function save(event: FormEvent<HTMLFormElement>) { event.preventDefault(); const result = saveOwner(draft); if (result) setError(result); else onSaved() }
+  async function save(event: FormEvent<HTMLFormElement>) { event.preventDefault(); const result = await saveOwner(draft); if (result) setError(result); else onSaved() }
   return <Modal title={t(owner.name ? 'Edit owner / cooperative' : 'Add owner / cooperative')} onClose={onClose}><form className="equipment-editor" noValidate onSubmit={save}>
-    <label>{t('Owner / cooperative name')}<input aria-label={t('Owner / cooperative name')} maxLength={150} value={draft.name} required onChange={event => setDraft({ ...draft, name: event.target.value })} /></label>
+    <label>{t('Owner / cooperative name')}<input aria-label={t('Owner / cooperative name')} maxLength={100} value={draft.name} required onChange={event => setDraft({ ...draft, name: event.target.value })} /></label>
     <label>{t('Record type')}<select aria-label={t('Record type')} value={draft.kind} onChange={event => setDraft({ ...draft, kind: event.target.value as OwnerRecord['kind'] })}>{['Equipment owner', 'Cooperative'].map(kind => <option key={kind} value={kind}>{t(kind)}</option>)}</select></label>
     <label>{t('Contact person')}<input aria-label={t('Contact person')} maxLength={100} required value={draft.contactPerson} onChange={event => setDraft({ ...draft, contactPerson: event.target.value })} /></label>
     <label>{t('Contact number')}<input aria-label={t('Contact number')} type="tel" maxLength={20} required value={draft.phone} onChange={event => setDraft({ ...draft, phone: event.target.value })} /></label>

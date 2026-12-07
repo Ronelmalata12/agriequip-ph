@@ -6,9 +6,9 @@ import { equipmentForRental, useEquipmentStore } from '../../lib/equipmentStore'
 import { useProfileStore } from '../../lib/profileStore'
 import { RentalContactDetails } from '../RentalContactDetails'
 import { dateLabel, money, rentalDays } from '../../lib/rentals'
-import { createRequest, transitionRental } from '../../lib/workflow'
+import { changeRentalStatus, mutate, useServerState } from '../../lib/apiStore'
 import type { RequestDates } from '../../lib/workflow'
-import { setDemoRentals, useRentalStore } from '../../lib/rentalStore'
+import { useRentalStore } from '../../lib/rentalStore'
 import { Icon } from '../Icon'
 import type { IconName } from '../Icon'
 import { EquipmentPhoto } from '../EquipmentPhoto'
@@ -20,7 +20,7 @@ import { RentalHistory } from '../RentalHistory'
 import { NotificationList } from '../NotificationList'
 import { useNotifications } from '../../lib/notifications'
 import { ownerForEquipment, useOwnerStore } from '../../lib/ownerStore'
-import '../../Mobile.css'
+import '../../Farmer.css'
 
 type Screen = 'home' | 'equipment' | 'details' | 'booking' | 'success' | 'rentals' | 'rentalDetails' | 'settings' | 'profile' | 'notifications'
 type RentalTab = 'Requests' | 'Active' | 'Previous'
@@ -35,9 +35,10 @@ const navigation: { page: Screen; label: string; icon: IconName }[] = [
   { page: 'profile', label: 'Profile', icon: 'profile' },
 ]
 
-export function FarmerMobile() {
+export function FarmerWorkspace() {
   const contentRef = useRef<HTMLElement>(null)
   const { rentals, warning } = useRentalStore()
+  const { reservations, pending } = useServerState()
   const { unread } = useNotifications(rentals, 'Farmer')
   useOwnerStore()
   const { data: equipment, warning: equipmentWarning } = useEquipmentStore()
@@ -65,37 +66,33 @@ export function FarmerMobile() {
   const tabRentals = tab === 'Requests' ? requests : tab === 'Active' ? active : previous
   const navScreen = ['details', 'booking'].includes(screen) ? 'equipment' : ['success', 'rentalDetails'].includes(screen) ? 'rentals' : screen
 
-  useEffect(() => { contentRef.current?.scrollTo({ top: 0, behavior: 'instant' }) }, [screen, rentalId])
-  useEffect(() => {
-    document.body.classList.add('farmer-document')
-    return () => document.body.classList.remove('farmer-document')
-  }, [])
+  useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); contentRef.current?.focus({ preventScroll: true }) }, [screen, rentalId])
+
 
   function navigate(next: Screen) { setScreen(next); setCancelReview(false); setCancelReason('') }
   function viewEquipment(item: Equipment) { setSelectedId(item.id); navigate('details') }
   function viewRental(id: string) { setRentalId(id); navigate('rentalDetails') }
   function browseCategory(next: Category) { setCategory(next); setSearch(''); setAvailability('All listings'); navigate('equipment') }
 
-  function request(dates: RequestDates) {
+  async function request(dates: RequestDates) {
     if (!selected) return 'Choose equipment first.'
-    const result = createRequest(selected, dates, rentals)
+    const result = await mutate('/rentals', 'POST', { ...dates, equipmentId: selected.id })
     if (!result.rental) return result.error
-    setDemoRentals([result.rental, ...rentals])
     setRentalId(result.rental.id); setTab('Requests'); setNotice(null); navigate('success')
     return ''
   }
 
-  function updateStatus(status: RentalStatus, details: TransitionDetails = {}) {
+  async function updateStatus(status: RentalStatus, details: TransitionDetails = {}) {
     if (!currentRental) return
-    const result = transitionRental(rentals, currentRental.id, status, 'Farmer', details)
+    const result = await changeRentalStatus(currentRental.id, status, details)
     if (result.error) { setNotice({ message: result.error, error: true }); contentRef.current?.scrollTo({ top: 0 }); return }
-    setDemoRentals(result.rentals); setCancelReview(false)
+    setCancelReview(false)
     setNotice({ message: status === 'Confirmed' ? 'Booking confirmed. Your equipment is ready for the agreed pickup.' : 'Rental cancelled. You can find it under Previous.', error: false })
   }
 
-  return <div className="mobile-app">
+  return <div className="farmer-workspace">
     <a href="#farmer-content" className="skip-link">{t("Skip to farmer content")}</a>
-    <header className="farmer-header"><button className="farmer-brand" aria-label={t("Go to farmer home")} onClick={() => navigate('home')}><span><Icon name="leaf" size={23} /></span><strong>{t("AgriEquip ")}<small>{t("PH")}</small></strong></button><div className="farmer-header-actions"><button className="icon-button notification-bell" aria-label={t("Open notifications")} onClick={() => navigate('notifications')}><Icon name="bell" size={19} />{unread > 0 && <span className="unread-count">{Math.min(unread, 99)}</span>}</button><button className="farmer-avatar" aria-label={t("Open farmer profile")} onClick={() => navigate('profile')}>{t("KF")}</button></div></header>
+    <header className="farmer-header"><button className="farmer-brand" aria-label={t("Go to farmer home")} onClick={() => navigate('home')}><span><Icon name="leaf" size={23} /></span><strong>{t("AgriEquip ")}<small>{t("PH")}</small></strong></button><div className="farmer-header-actions"><button className="icon-button notification-bell" aria-label={t("Open notifications")} onClick={() => navigate('notifications')}><Icon name="bell" size={19} />{unread > 0 && <span className="unread-count">{Math.min(unread, 99)}</span>}</button><button className="farmer-avatar" aria-label={t("Open farmer profile")} onClick={() => navigate('profile')}>{farmer.name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase()}</button></div></header>
     <div className="farmer-demo-strip"><span className="live-dot" />{t("FARMER · Nasugbu, Batangas")}</div>
     <main className="farmer-main" id="farmer-content" ref={contentRef} tabIndex={-1}>
       {warning && <p className="form-error" role="alert">{t(warning)}</p>}
@@ -108,14 +105,14 @@ export function FarmerMobile() {
         <form className="farmer-search" onSubmit={(event) => { event.preventDefault(); navigate('equipment') }}><Icon name="search" size={19} /><input aria-label={t("Search farm equipment")} type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("What does your farm need?")} /><button className="icon-button" aria-label={t("Search catalog")} type="submit"><Icon name="arrow" size={18} /></button></form>
         {requests.some((r) => r.status === 'Approved') && <button className="approval-prompt" onClick={() => { setTab('Requests'); navigate('rentals') }}><Icon name="check" size={20} /><span>{t("An admin approved your request.")}<strong>{t("Review and confirm your booking")}</strong></span><Icon name="chevron" size={18} /></button>}
         <section className="farmer-section"><div className="farmer-section-heading"><h2>{t("What are you working on?")}</h2></div><div className="farmer-categories">{categories.map((c) => <button key={c} onClick={() => browseCategory(c)}><span><Icon name={categoryIcons[c]} size={23} /></span>{t(c)}</button>)}</div></section>
-        <section className="farmer-section"><div className="farmer-section-heading"><h2>{t("For your next day in the field")}</h2><button className="text-button" onClick={() => { setCategory('All equipment'); setSearch(''); navigate('equipment') }}>{t("See all ")}<Icon name="arrow" size={16} /></button></div><div className="equipment-grid">{[equipment[0], equipment[3]].map((item) => <EquipmentCard key={item.id} item={item} onView={viewEquipment} realistic />)}</div></section>
+        <section className="farmer-section"><div className="farmer-section-heading"><h2>{t("For your next day in the field")}</h2><button className="text-button" onClick={() => { setCategory('All equipment'); setSearch(''); navigate('equipment') }}>{t("See all ")}<Icon name="arrow" size={16} /></button></div><div className="equipment-grid">{equipment.filter((_, index) => index === 0 || index === 3).map((item) => <EquipmentCard key={item.id} item={item} onView={viewEquipment} realistic />)}</div></section>
         <div className="farmer-local-note"><Icon name="owner" size={23} /><div><strong>{t("Your community, your farming partners.")}</strong><p>{equipment.length}{t(" fictional listings across ")}{categories.length}{t(" categories. Prices and availability are for this presentation only.")}</p></div></div>
       </>}
 
       {screen === 'equipment' && <>
         <div className="farmer-page-title"><p>{t("TOOLS FOR EVERY TASK")}</p><h1>{t("Find your equipment")}</h1><span>{t("Machinery, everyday tools, and more.")}</span></div>
         <label className="farmer-search"><Icon name="search" size={19} /><input type="search" aria-label={t("Search farm equipment")} value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("Search tools, machinery, or owner…")} /></label>
-        <div className="farmer-filters"><label><span>{t("Category")}</span><select aria-label={t("Mobile equipment category")} value={category} onChange={(event) => setCategory(event.target.value as Category | 'All equipment')}><option value="All equipment">{t("All equipment")}</option>{categories.map((c) => <option value={c} key={c}>{t(c)}</option>)}</select></label><label><span>{t("Availability")}</span><select aria-label={t("Mobile availability")} value={availability} onChange={(event) => setAvailability(event.target.value)}><option value="All listings">{t("All listings")}</option><option value="Available listings">{t("Available listings")}</option></select></label></div>
+        <div className="farmer-filters"><label><span>{t("Category")}</span><select aria-label={t("Equipment category")} value={category} onChange={(event) => setCategory(event.target.value as Category | 'All equipment')}><option value="All equipment">{t("All equipment")}</option>{categories.map((c) => <option value={c} key={c}>{t(c)}</option>)}</select></label><label><span>{t("Availability")}</span><select aria-label={t("Equipment availability")} value={availability} onChange={(event) => setAvailability(event.target.value)}><option value="All listings">{t("All listings")}</option><option value="Available listings">{t("Available listings")}</option></select></label></div>
         <p className="farmer-result-count" role="status">{catalog.length} {catalog.length === 1 ? t('listing') : t('listings')}{t(" · Fictional daily rates")}</p>
         {catalog.length ? <div className="equipment-grid">{catalog.map((item) => <EquipmentCard key={item.id} item={item} onView={viewEquipment} realistic />)}</div> : <div className="empty-state"><Icon name="search" size={30} /><h2>{t("No matching equipment")}</h2><p>{t("Try a different tool or category.")}</p><button className="button secondary" onClick={() => { setCategory('All equipment'); setSearch(''); setAvailability('All listings') }}>{t("Clear filters")}</button></div>}
       </>}
@@ -133,10 +130,10 @@ export function FarmerMobile() {
       </>}
 
       {screen === 'booking' && selected && <>
-        <button className="farmer-back" onClick={() => navigate('details')}><Icon name="back" size={18} />{t("Back to equipment details")}</button><div className="farmer-page-title"><p>{t("LET'S PLAN YOUR NEXT RENTAL")}</p><h1>{t("Plan your rental")}</h1><span>{t("Choose your dates, then review the total.")}</span></div><RentalForm item={selected} rentals={rentals} farmer={farmer} onEditProfile={() => navigate('profile')} onSubmit={request} onBack={() => navigate('details')} />
+        <button className="farmer-back" onClick={() => navigate('details')}><Icon name="back" size={18} />{t("Back to equipment details")}</button><div className="farmer-page-title"><p>{t("LET'S PLAN YOUR NEXT RENTAL")}</p><h1>{t("Plan your rental")}</h1><span>{t("Choose your dates, then review the total.")}</span></div><RentalForm item={selected} rentals={reservations} farmer={farmer} onEditProfile={() => navigate('profile')} onSubmit={request} onBack={() => navigate('details')} />
       </>}
 
-      {screen === 'success' && currentRental && rentalItem && <div className="farmer-success"><span className="success-mark"><Icon name="check" size={35} /></span><p className="eyebrow">{t("ONE STEP CLOSER TO YOUR NEXT HARVEST")}</p><h1>{t("Request sent!")}</h1><p>{t("An admin will review your request. Your booking is confirmed after admin approval and your confirmation.")}</p><div className="success-summary"><StatusBadge status={currentRental.status} /><h2>{rentalItem.name}</h2><p>{dateLabel(currentRental.startDate)}{t(" — ")}{dateLabel(currentRental.endDate)}</p><strong>{money(currentRental.total)}</strong><span>{t("Estimated total · no payment collected")}</span><small>{t("Reference ")}{currentRental.id.slice(-8).toUpperCase()}</small></div><button className="button primary full-width" onClick={() => viewRental(currentRental.id)}>{t("View rental request ")}<Icon name="arrow" size={18} /></button><button className="button secondary full-width" onClick={() => navigate('equipment')}>{t("Browse more equipment")}</button><p className="farmer-footnote">{t("For the presentation, switch to Web → Rental Requests to approve this request.")}</p></div>}
+      {screen === 'success' && currentRental && rentalItem && <div className="farmer-success"><span className="success-mark"><Icon name="check" size={35} /></span><p className="eyebrow">{t("ONE STEP CLOSER TO YOUR NEXT HARVEST")}</p><h1>{t("Request sent!")}</h1><p>{t("An admin will review your request. Your booking is confirmed after admin approval and your confirmation.")}</p><div className="success-summary"><StatusBadge status={currentRental.status} /><h2>{rentalItem.name}</h2><p>{dateLabel(currentRental.startDate)}{t(" — ")}{dateLabel(currentRental.endDate)}</p><strong>{money(currentRental.total)}</strong><span>{t("Estimated total · no payment collected")}</span><small>{t("Reference ")}{currentRental.id.slice(-8).toUpperCase()}</small></div><button className="button primary full-width" onClick={() => viewRental(currentRental.id)}>{t("View rental request ")}<Icon name="arrow" size={18} /></button><button className="button secondary full-width" onClick={() => navigate('equipment')}>{t("Browse more equipment")}</button><p className="farmer-footnote">{t("Your request has been sent to the administrator. Check My Rentals for updates.")}</p></div>}
 
       {screen === 'rentals' && <>
         <div className="farmer-page-title"><p>{t("EVERY RENTAL, IN ONE PLACE")}</p><h1>{t("My rentals")}</h1><span>{t("From your first request to your last return.")}</span></div><div className="farmer-rental-tabs" role="group" aria-label={t("Rental groups")}>{(['Requests', 'Active', 'Previous'] as const).map((group) => <button key={group} aria-label={t(group)} aria-pressed={tab === group} className={tab === group ? 'active' : ''} onClick={() => setTab(group)}>{t(group)}<span>{group === 'Requests' ? requests.length : group === 'Active' ? active.length : previous.length}</span></button>)}</div>
@@ -153,9 +150,9 @@ export function FarmerMobile() {
           <div className="estimate"><h3>{t("Price breakdown ")}<span>{t("Estimate")}</span></h3><div><span>{money(currentRental.dailyRate)}{t(" × ")}{rentalDays(currentRental.startDate, currentRental.endDate)}{t(" day(s)")}</span><strong>{money(currentRental.dailyRate * rentalDays(currentRental.startDate, currentRental.endDate))}</strong></div><div><span>{t("Delivery fee")}</span><strong>{money(currentRental.deliveryFee)}</strong></div><div className="estimate-total"><span>{t("Total")}</span><strong>{money(currentRental.total)}</strong></div><p className="help-text">{t("No payment collected. Refer to the listing for included services.")}</p></div>
         <RentalHistory rental={currentRental} />
         {['Cancelled', 'Rejected'].includes(currentRental.status) ? <p className="review-note">{t("This rental was ")}{t(currentRental.status)}{t(". It is kept in Previous for your records.")}</p> : <section className="rental-progress"><h2>{t("Your rental journey")}</h2><ol>{progressLabels.map((label, index) => <li key={label} className={progress.indexOf(currentRental.status) >= index ? 'done' : ''}><span>{progress.indexOf(currentRental.status) >= index ? <Icon name="check" size={14} /> : index + 1}</span>{t(label)}</li>)}</ol></section>}
-        {currentRental.status === 'Pending' && <p className="review-note"><Icon name="clock" size={20} />{t("Awaiting admin approval. Approval is managed in Web → Rental Requests.")}</p>}
-        {currentRental.status === 'Approved' && <><p className="review-note">{t("The admin approved these dates. Review the details and total above, then confirm your booking.")}</p><button className="button primary full-width" onClick={() => updateStatus('Confirmed')}>{t("Confirm booking ")}<Icon name="check" size={18} /></button></>}
-        {currentRental.status === 'Confirmed' && <p className="review-note"><Icon name="check" size={20} />{t("Booking confirmed. The admin can now record pickup in the Web dashboard.")}</p>}
+        {currentRental.status === 'Pending' && <p className="review-note"><Icon name="clock" size={20} />{t("Awaiting admin approval. Check My Rentals for updates after your request is reviewed.")}</p>}
+        {currentRental.status === 'Approved' && <><p className="review-note">{t("The admin approved these dates. Review the details and total above, then confirm your booking.")}</p><button disabled={pending > 0} className="button primary full-width" onClick={() => updateStatus('Confirmed')}>{t("Confirm booking ")}<Icon name="check" size={18} /></button></>}
+        {currentRental.status === 'Confirmed' && <p className="review-note"><Icon name="check" size={20} />{t("Booking confirmed. Coordinate pickup with the administrator.")}</p>}
         {currentRental.status === 'Active' && <p className="review-note"><Icon name="calendar" size={20} />{t("Equipment is in use. Return it by ")}{dateLabel(currentRental.endDate)}{t(". The admin records the return.")}</p>}
         {currentRental.status === 'Completed' && <p className="review-note"><Icon name="check" size={20} />{t("Returned and completed. Thank you for growing with your community.")}</p>}
         {['Pending', 'Approved', 'Confirmed'].includes(currentRental.status) && <div className="farmer-cancel">{cancelReview ? <div><p>{t("Cancel this rental? It will move to Previous.")}</p><label className="cancellation-reason">{t("Cancellation reason")}<textarea aria-label={t("Cancellation reason")} rows={3} maxLength={600} value={cancelReason} onChange={event => setCancelReason(event.target.value)} /></label><button className="button secondary" onClick={() => setCancelReview(false)}>{t("Keep rental")}</button><button className="button secondary danger" onClick={() => updateStatus('Cancelled', { reason: cancelReason })}>{t("Confirm cancellation")}</button></div> : <button className="text-button danger" onClick={() => setCancelReview(true)}>{t("Cancel rental")}</button>}</div>}
@@ -164,8 +161,8 @@ export function FarmerMobile() {
       {screen === 'profile' && <FarmerProfile requests={requests.length} active={active.length} previous={previous.length} onViewRentals={() => navigate('rentals')} onContinueRental={selected ? () => navigate('booking') : undefined} />}
       {screen === 'settings' && <FarmerSettings />}
       {screen === 'notifications' && <NotificationList rentals={rentals} role="Farmer" onView={viewRental} />}
-      <p className="farmer-disclaimer">{t("Sample listings · No real transactions")}</p>
+      <p className="farmer-disclaimer">{t("Sample equipment catalog · Payments are not collected online")}</p>
     </main>
-    <nav className="farmer-bottom-nav" aria-label={t("Farmer navigation")}>{navigation.map((item) => <button key={item.page} aria-current={navScreen === item.page ? 'page' : undefined} className={navScreen === item.page ? 'active' : ''} onClick={() => navigate(item.page)}><Icon name={item.icon} size={20} /><span>{t(item.label)}</span></button>)}</nav>
+    <nav className="farmer-bottom-nav" aria-label={t("Farmer navigation")}><span className="farmer-nav-heading" aria-hidden="true">{t("Farmer navigation")}</span>{navigation.map((item) => <button key={item.page} aria-current={navScreen === item.page ? 'page' : undefined} className={navScreen === item.page ? 'active' : ''} onClick={() => navigate(item.page)}><Icon name={item.icon} size={20} /><span>{t(item.label)}</span></button>)}</nav>
   </div>
 }

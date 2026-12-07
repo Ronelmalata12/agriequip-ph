@@ -7,7 +7,7 @@ import { EquipmentPhoto } from '../EquipmentPhoto'
 import { rentalDueState } from '../../lib/rentalActivity'
 
 export function AdminRentalTable({ rentals, onView }: { rentals: Rental[]; onView: (id: string) => void }) {
-  if (!rentals.length) return <div className="empty-state admin-empty"><h2>{t("No matching records")}</h2><p>{t("Requests submitted through the farmer mobile module will appear here. Try another filter if records are already saved.")}</p></div>
+  if (!rentals.length) return <div className="empty-state admin-empty"><h2>{t("No matching records")}</h2><p>{t("Farmer rental requests will appear here. Try another filter if records are already saved.")}</p></div>
   return <div className="admin-table-scroll" role="region" aria-label={t("Rental records")} tabIndex={0}>
     <table className="admin-table">
       <caption className="sr-only">{t("Rental records from the farmer mobile module")}</caption>

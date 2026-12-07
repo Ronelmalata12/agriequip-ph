@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react'
 import type { Rental, RentalStatus, Role } from '../types'
-import { createBrowserStore } from './browserStore'
+import { mutate, useServerState } from './apiStore'
 import { historyForRental, rentalDueState } from './rentalActivity'
 import { today } from './rentals'
 
-const readStore = createBrowserStore<string[]>('agriequip-ph.notifications-read.v1', [], (value): value is string[] => Array.isArray(value) && value.every(id => typeof id === 'string'))
 export interface RentalNotification { id: string; rentalId: string; title: string; at?: string; reason?: string; due?: string; status: RentalStatus; read: boolean }
 const titles: Record<RentalStatus, string> = { Pending: 'Request submitted', Approved: 'Request approved', Confirmed: 'Booking confirmed', Active: 'Equipment picked up', Completed: 'Equipment returned', Rejected: 'Request rejected', Cancelled: 'Rental cancelled' }
 export function useNotifications(rentals: Rental[], role: Role) {
-  const { data: readIds, warning } = readStore.useStore()
+  const { readNotificationIds: readIds } = useServerState()
   const [date, setDate] = useState(today())
   useEffect(() => { const timer = window.setInterval(() => setDate(today()), 60000); return () => window.clearInterval(timer) }, [])
   const notifications: RentalNotification[] = []
@@ -26,5 +25,5 @@ export function useNotifications(rentals: Rental[], role: Role) {
   }
   const order = (item: RentalNotification) => item.due ? Number.MAX_SAFE_INTEGER : item.at ? Date.parse(item.at) : 0
   notifications.sort((a, b) => order(b) - order(a))
-  return { notifications, warning, unread: notifications.filter(item => !item.read).length, markRead: (ids: string[]) => readStore.save([...new Set([...readIds, ...ids])]) }
+  return { notifications, warning: '', unread: notifications.filter(item => !item.read).length, markRead: async (ids: string[]) => (await mutate('/notifications/read', 'POST', { ids })).error }
 }

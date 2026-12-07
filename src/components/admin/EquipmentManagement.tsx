@@ -38,22 +38,22 @@ function EquipmentEditor({ item, onClose, onSaved }: { item: Equipment; onClose:
     reader.onerror = () => { setError('The photo could not be read. Try another file.'); setReadingPhoto(false) }
     reader.readAsDataURL(file)
   }
-  function save(event: FormEvent<HTMLFormElement>) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const owner = owners.find(record => record.id === draft.ownerId)
     if (!owner) { setError('Select an owner or cooperative record. Create one in Owners & Cooperatives if needed.'); return }
     const clean = { ...draft, owner: owner.name, name: draft.name.trim(), location: draft.location.trim(), description: draft.description.trim(), specs: specs.split('\n').map(s => s.trim()).filter(Boolean) }
     if (!isEquipment(clean)) { setError('Complete all required fields. Daily rate must be greater than zero and delivery fee cannot be negative.'); return }
-    const result = saveEquipment(clean)
+    const result = await saveEquipment(clean)
     if (result) { setError(result); return }
     onSaved()
   }
   return <Modal title={t(item.name ? 'Edit equipment' : 'Add equipment')} onClose={onClose}>
     <form className="equipment-editor" noValidate onSubmit={save}>
-      <p className="help-text">{t("Changes appear in the farmer mobile catalog. Existing requests keep their submitted details and price.")}</p>
+      <p className="help-text">{t("Changes appear in the farmer equipment catalog. Existing requests keep their submitted details and price.")}</p>
       <div className="equipment-editor-photo"><EquipmentPhoto item={draft} /></div>
       <label>{t("Equipment photo")}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={upload} /></label>
-      <p className="help-text">{t("JPG, PNG, or WebP · Up to 1 MB · Stored in this browser. ")}{draft.photoLabel}</p>
+      <p className="help-text">{t("JPG, PNG, or WebP · Up to 1 MB · Stored on the server. ")}{draft.photoLabel}</p>
       {draft.photo && <button type="button" className="text-button" disabled={readingPhoto} onClick={() => setDraft(current => ({ ...current, photo: undefined, photoLabel: undefined }))}>{t("Remove uploaded photo")}</button>}
       <div className="equipment-editor-grid">
         <label>{t("Equipment name")}<input maxLength={100} required value={draft.name} onChange={e => field('name', e.target.value)} /></label>
@@ -86,7 +86,7 @@ export function EquipmentManagement() {
     <div className="page-heading"><div><p className="eyebrow">{t("ADMIN EQUIPMENT CATALOG")}</p><h1>{t("Equipment management")}</h1><p>{t("Manage equipment listings, owners, rates, photos, and maintenance availability.")}</p></div><button className="button primary" onClick={() => { setMessage(''); setEditing(newListing()) }}>{t("Add equipment")}<Icon name="equipment" size={18} /></button></div>
     {warning && <p className="form-error" role="alert">{t(warning)}</p>}
     {message && <p className="notice" role="status">{t(message)}</p>}
-    <p className="admin-info-note">{t("Changes sync to Mobile within this browser. Prices and availability are sample data. Each listing represents one rentable unit.")}</p>
+    <p className="admin-info-note">{t("Changes sync to farmer accounts automatically. Prices and availability are sample data. Each listing represents one rentable unit.")}</p>
     <div className="admin-record-filters equipment-management-filters">
       <label className="search-field"><Icon name="search" /><input type="search" aria-label={t("Search managed equipment")} placeholder={t("Search equipment, owner, or location…")} value={search} onChange={e => setSearch(e.target.value)} /></label>
       <label className="rental-filter">{t("Category")}<select aria-label={t("Managed equipment category")} value={category} onChange={e => setCategory(e.target.value as Category | 'All categories')}><option value="All categories">{t("All categories")}</option>{categories.map(c => <option value={c} key={c}>{t(c)}</option>)}</select></label>

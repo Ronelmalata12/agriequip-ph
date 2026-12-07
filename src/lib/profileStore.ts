@@ -1,20 +1,10 @@
 import type { FarmerInformation } from '../types'
-import { createBrowserStore } from './browserStore'
-
-export const defaultFarmer: FarmerInformation = { name: 'Ka-Farmer', contact: '', barangay: '', farmLocation: '' }
-export function isFarmerInformation(value: unknown): value is FarmerInformation {
-  if (!value || typeof value !== 'object') return false
-  const p = value as Record<string, unknown>
-  return ['name', 'contact', 'barangay', 'farmLocation'].every(key => typeof p[key] === 'string' && (p[key] as string).length <= 250)
-}
-export function validateFarmer(profile: FarmerInformation) {
-  if (!profile.name.trim() || !profile.barangay.trim() || !profile.farmLocation.trim()) return 'Enter your name, barangay, and farm location.'
-  if (!/^(09\d{9}|\+639\d{9})$/.test(profile.contact.replace(/[\s-]/g, ''))) return 'Enter a Philippine mobile number, such as 09123456789 or +639123456789.'
+import { mutate, useServerState } from './apiStore'
+const blank: FarmerInformation = { name: '', contact: '', barangay: '', farmLocation: '' }
+export function validateFarmer(value: FarmerInformation) {
+  if (!value.name.trim() || !value.barangay.trim() || !value.farmLocation.trim()) return 'Complete your name, barangay, and farm location.'
+  if (!/^(09\d{9}|\+639\d{9})$/.test(value.contact.replace(/[\s-]/g, ''))) return 'Enter a valid Philippine mobile number.'
   return ''
 }
-const store = createBrowserStore('agriequip-ph.profile.v1', defaultFarmer, isFarmerInformation)
-export const useProfileStore = store.useStore
-export function saveFarmerProfile(profile: FarmerInformation) {
-  const clean = Object.fromEntries(Object.entries(profile).map(([key, value]) => [key, value.trim()])) as unknown as FarmerInformation
-  return validateFarmer(clean) || store.save(clean)
-}
+export function useProfileStore() { const state = useServerState(); return { data: state.profile ?? blank, warning: '' } }
+export async function saveFarmerProfile(value: FarmerInformation) { return (await mutate('/profile', 'PUT', value)).error }
