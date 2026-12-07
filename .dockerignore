@@ -1,0 +1,14 @@
+.git
+node_modules
+dist
+dist-ssr
+.cache
+data
+.env
+.env.*
+*.local
+*.log
+.vscode
+.idea
+tests
+*.md
