@@ -71,3 +71,20 @@ Reconnect/restart the MCP client after configuration. `railway mcp` uses the CLI
 ## Future releases
 
 Commit and push to `main`. Railway's connected service automatically builds the Dockerfile and deploys that commit. Check deployment health and logs before calling the release successful. GitHub Pages does not host this backend. Changing a secret or domain is done through Railway, not by committing credentials.
+
+
+## Verified deployment — December 8, 2026
+
+- Website: https://agriequip-ph-production.up.railway.app
+- Railway project: https://railway.com/project/205d79bb-473c-4a47-a5a0-6be129a94951
+- Workspace: the CLI-authorized account, `lancemalata82@gmail.com` (a different browser account may not see this project).
+- Production service: `agriequip-ph`, connected to `Ronelmalata12/agriequip-ph`, branch `main`.
+- Runtime: Node 24, listening on `0.0.0.0` with Railway's injected port (8080 on the verified deployment).
+- Storage: one 500 MB persistent volume mounted at `/data`; one app replica.
+- Idle sleeping is enabled to conserve trial credits. The first request after sleeping can take longer.
+- The account was confirmed to have an active trial and $5 credit balance; no subscription upgrade was performed. Railway rejected a custom $5 usage hard limit because its minimum nonzero hard limit is $10; that setting was left unchanged. Trial credit exhaustion stops services. Volume backups are unavailable on this account's current trial limits; export consistent backups before trial expiration. Railway's trial retention policy applies.
+- Cloud administrator credentials are stored only in the local Git-ignored `.env.railway.local` file and Railway variables. Local prototype passwords are not cloud passwords. Do not share or commit that file.
+- Railway CLI 5.78.0 was installed at `C:/Users/lance/Documents/Codex/tools/railway/railway.cmd` and authenticated. Use `& "C:/Users/lance/Documents/Codex/tools/railway/railway.cmd" status` from this repository if `railway` is not on PATH.
+- Official Railway MCP was configured for Codex using the absolute installed executable path; restart/reconnect Codex to load it. Deployment itself was completed through the authenticated CLI.
+
+Public verification passed for HTTPS, API health, SPA routing, secure session cookies, administrator login, farmer registration/login, equipment images/catalog, past-date rejection, inclusive pricing, request submission, admin approval, farmer confirmation, pickup, return, status history, logout, and role restrictions. Browser checks covered the live admin dashboard/transactions/equipment management and the farmer catalog/search/rental history, desktop sidebar, tablet navigation, and phone bottom navigation at 320 and 390 CSS pixels. One fictional account and a completed rental labeled DEPLOYMENT VERIFICATION were retained; existing local records were untouched.
