@@ -33,10 +33,18 @@ export function overlaps(rentals: Reservation[], equipmentId: string, start: str
     && calendarDay(start) <= calendarDay(rental.endDate) && calendarDay(end) >= calendarDay(rental.startDate))
 }
 
+export function rentalReference(id: string) {
+  return "AE-" + id.toUpperCase()
+}
+
 export function money(amount: number) {
   return new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(amount)
 }
 
 export function dateLabel(value: string) {
   return new Intl.DateTimeFormat(getLanguage() === 'fil' ? 'fil-PH' : 'en-PH', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`))
+}
+
+export function shortRentalReference(id: string) {
+  return id.length > 8 ? 'AE-…' + id.slice(-8).toUpperCase() : rentalReference(id)
 }

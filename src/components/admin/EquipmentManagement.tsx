@@ -18,6 +18,7 @@ function EquipmentEditor({ item, onClose, onSaved }: { item: Equipment; onClose:
   const [draft, setDraft] = useState(item)
   const { data: owners } = useOwnerStore()
   const [specs, setSpecs] = useState(item.specs.join('\n'))
+  const [recordAccessories, setRecordAccessories] = useState(item.accessories !== undefined)
   const [error, setError] = useState('')
   const [readingPhoto, setReadingPhoto] = useState(false)
   function field<K extends keyof Equipment>(key: K, value: Equipment[K]) { setDraft(current => ({ ...current, [key]: value })) }
@@ -42,7 +43,7 @@ function EquipmentEditor({ item, onClose, onSaved }: { item: Equipment; onClose:
     event.preventDefault()
     const owner = owners.find(record => record.id === draft.ownerId)
     if (!owner) { setError('Select an owner or cooperative record. Create one in Owners & Cooperatives if needed.'); return }
-    const clean = { ...draft, owner: owner.name, name: draft.name.trim(), location: draft.location.trim(), description: draft.description.trim(), specs: specs.split('\n').map(s => s.trim()).filter(Boolean) }
+    const clean = { ...draft, accessories: recordAccessories ? (draft.accessories ?? '').trim() : undefined, owner: owner.name, name: draft.name.trim(), location: draft.location.trim(), description: draft.description.trim(), specs: specs.split('\n').map(s => s.trim()).filter(Boolean) }
     if (!isEquipment(clean)) { setError('Complete all required fields. Daily rate must be greater than zero and delivery fee cannot be negative.'); return }
     const result = await saveEquipment(clean)
     if (result) { setError(result); return }
@@ -67,6 +68,8 @@ function EquipmentEditor({ item, onClose, onSaved }: { item: Equipment; onClose:
       <p className="help-text">{t("Maintenance blocks new requests and approvals. Existing reservations still block overlapping dates.")}</p>
       <label>{t("Description")}<textarea aria-label={t("Description")} rows={3} maxLength={600} required value={draft.description} onChange={e => field('description', e.target.value)} /></label>
       <label>{t("Specifications / inclusions (one per line)")}<textarea aria-label={t("Specifications / inclusions (one per line)")} rows={4} maxLength={1000} value={specs} onChange={e => setSpecs(e.target.value)} /></label>
+      <label className="check-label"><input type="checkbox" checked={recordAccessories} onChange={e => setRecordAccessories(e.target.checked)} />{t("Set accessories for handover checks")}</label>
+      {recordAccessories && <label>{t("Accessories / inclusions")}<textarea rows={2} maxLength={400} value={draft.accessories ?? ""} onChange={e => field("accessories", e.target.value)} /><span className="help-text">{t("Leave blank if no accessories are supplied.")}</span></label>}
       {error && <p className="form-error" role="alert">{t(error)}</p>}
       <div className="form-actions"><button type="button" className="button secondary" onClick={onClose}>{t("Cancel")}</button><button className="button primary" type="submit" disabled={readingPhoto}>{readingPhoto ? t('Reading photo…') : t('Save equipment')}<Icon name="check" size={17} /></button></div>
     </form>

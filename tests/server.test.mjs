@@ -46,12 +46,15 @@ test('Shared backend: authorization, complete rental workflow, atomic availabili
   assert.equal((await admin('/rentals', 'POST', {})).status, 403)
   assert.equal((await alice('/profile', 'PUT', { ...farmer('89'), contact: 'bad' })).status, 422)
   const request = { equipmentId: 'hand-tractor', startDate: day(1), endDate: day(2), pickup: 'Self pickup', total: 1, dailyRate: 1, status: 'Completed', farmer: { name: 'Forged' } }
-  for (const invalid of [{ startDate: day(-1) }, { endDate: day(0) }, { startDate: '2026-02-30' }, { endDate: day(400) }, { pickup: 'Owner delivery' }, { pickup: 'invalid' }]) assert.equal((await alice('/rentals', 'POST', { ...request, ...invalid })).status, 422)
+  for (const invalid of [{ startDate: day(-1) }, { endDate: day(0) }, { startDate: '2026-02-30' }, { endDate: day(400) }, { pickup: 'Owner delivery', delivery: { address: '' } }, { pickup: 'Owner delivery', delivery: { preferredTime: 'Midnight' } }, { pickup: 'invalid' }]) assert.equal((await alice('/rentals', 'POST', { ...request, ...invalid })).status, 422)
   const created = await alice('/rentals', 'POST', request)
   assert.equal(created.status, 200)
   const id = created.body.rental.id
   assert.equal(created.body.rental.total, 2400, 'Two inclusive days use the server rate')
   assert.equal(created.body.rental.farmer.name, 'Alice')
+  assert.equal(created.body.rental.farmerAccountId, register.body.state.user.id)
+  assert.equal((await admin(`/rentals/${id}`)).body.rental.farmerAccountId, register.body.state.user.id)
+  assert.equal((await alice('/rentals', 'POST', { ...request, startDate: day(2), endDate: day(3) })).status, 409, 'A farmer cannot make overlapping pending requests for one unit')
   assert.equal(created.body.rental.status, 'Pending')
   assert.equal((await alice('/rentals', 'POST', request)).status, 409)
   assert.equal((await bob(`/rentals/${id}`)).status, 404)
@@ -67,11 +70,14 @@ test('Shared backend: authorization, complete rental workflow, atomic availabili
   const reservations = (await losingClient('/state')).body.state.reservations
   assert.equal(reservations.length, 1)
   assert.equal('farmer' in reservations[0], false, 'Availability data must not disclose another farmer')
+  assert.equal('farmerAccountId' in reservations[0], false)
   assert.equal((await admin(`/rentals/${approved.id}/status`, 'PATCH', { status: 'Active' })).status, 409)
   assert.equal((await winningClient(`/rentals/${approved.id}/status`, 'PATCH', { status: 'Confirmed' })).status, 200)
   assert.equal((await admin(`/rentals/${approved.id}/status`, 'PATCH', { status: 'Active', check: {} })).status, 422)
   const check = { receivedBy: 'Test Farmer', condition: 'Good', accessories: 'Plow and tools', accessoriesStatus: 'All accounted for', inspectionConfirmed: true, safetyBriefing: true, notes: '' }
-  assert.equal((await admin(`/rentals/${approved.id}/status`, 'PATCH', { status: 'Active', check })).status, 200)
+  const pickupResult = await admin('/rentals/' + approved.id + '/status', 'PATCH', { status: 'Active', check })
+  assert.equal(pickupResult.status, 200)
+  assert.equal(pickupResult.body.rental.pickupCheck.releasedBy, 'Admin', 'An unnamed admin does not expose their sign-in email')
   assert.equal((await admin(`/rentals/${approved.id}/status`, 'PATCH', { status: 'Completed', check: { ...check, condition: 'Damaged' } })).status, 422)
   const completed = await admin(`/rentals/${approved.id}/status`, 'PATCH', { status: 'Completed', check: { ...check, notes: 'Returned after inspection.' } })
   assert.deepEqual(completed.body.rental.history.map(event => event.status), ['Pending', 'Approved', 'Confirmed', 'Active', 'Completed'])
@@ -113,6 +119,34 @@ test('Shared backend: authorization, complete rental workflow, atomic availabili
   assert.equal(persisted.body.state.equipment.find(item => item.id === 'hand-tractor').rate, 1500)
 })
 
+test('Booking fills only missing profile data and defaults delivery to the saved farm', async (t) => {
+  const app = await start(':memory:')
+  t.after(() => app.close())
+  const renter = client(app.base)
+  const register = await renter('/auth/register', 'POST', farmer('89', 'Alice'))
+  const id = register.body.state.user.id
+  app.db.prepare('UPDATE users SET profile=? WHERE id=?').run(JSON.stringify({ name: 'Alice', barangay: 'Wawa' }), id)
+  const request = { equipmentId: 'hand-tractor', startDate: day(2), endDate: day(3), pickup: 'Owner delivery' }
+  assert.equal((await renter('/rentals', 'POST', request)).status, 422, 'An incomplete profile still needs a farm location')
+  const completion = { name: 'Ignore this', barangay: 'Ignore this', farmLocation: 'Saved at booking', contact: 'Ignore this' }
+  const created = await renter('/rentals', 'POST', { ...request, profileCompletion: completion, farmerAccountId: 'Ignore this' })
+  assert.equal(created.status, 200)
+  assert.equal(created.body.rental.farmerAccountId, id)
+  assert.deepEqual(created.body.rental.farmer, { name: 'Alice', contact: '09123456789', barangay: 'Wawa', farmLocation: 'Saved at booking' })
+  assert.deepEqual(created.body.rental.delivery, { address: 'Saved at booking', landmark: '', preferredTime: 'Flexible' })
+  assert.equal(created.body.rental.total, 2650)
+  assert.equal((await renter('/state')).body.state.profile.farmLocation, 'Saved at booking')
+  const otherAddress = await renter('/rentals', 'POST', { ...request, startDate: day(5), endDate: day(5), delivery: { address: 'Alternate farm', preferredTime: 'Morning (8 AM–12 PM)' } })
+  assert.equal(otherAddress.status, 200)
+  assert.notEqual(otherAddress.body.rental.id, created.body.rental.id)
+  assert.equal(otherAddress.body.rental.delivery.address, 'Alternate farm')
+  assert.equal(otherAddress.body.rental.farmer.farmLocation, 'Saved at booking')
+  const changed = await renter('/profile', 'PUT', { ...farmer('89', 'Alice'), farmLocation: 'New location' })
+  assert.equal(changed.status, 200)
+  const historical = await renter(`/rentals/${created.body.rental.id}`)
+  assert.equal(historical.body.rental.farmer.farmLocation, 'Saved at booking')
+})
+
 test('Built website and API are served together; API errors never fall back to HTML', async t => {
   const app = createApplication({ databasePath: ':memory:', adminPassword, staticDir: fileURLToPath(new URL('../dist', import.meta.url)) })
   await new Promise(resolve => app.server.listen(0, '127.0.0.1', resolve))
@@ -128,4 +162,129 @@ test('Built website and API are served together; API errors never fall back to H
   const asset = await fetch(`${base}/images/equipment-v2/hand-tractor.jpg`)
   assert.equal(asset.status, 200)
   assert.match(asset.headers.get('content-type'), /image\/jpeg/)
+})
+
+test('Admin settings are private, persisted, and revoke other sessions only after password verification', async t => {
+  const app = await start(':memory:')
+  t.after(() => app.close())
+  const admin = client(app.base)
+  const otherSession = client(app.base)
+  const farmerSession = client(app.base)
+  const guest = client(app.base)
+  const login = { identifier: 'admin@agriequip.ph', password: adminPassword }
+  const newPassword = 'New-Private-Test-Password-456!'
+  assert.equal((await admin('/auth/login', 'POST', login)).status, 200)
+  assert.equal((await otherSession('/auth/login', 'POST', login)).status, 200)
+  assert.equal((await farmerSession('/auth/register', 'POST', farmer('81'))).body.state.adminSettings, null)
+
+  const preferences = { requests: false, bookingChanges: true, returnReminders: false }
+  const name = { name: 'Nasugbu Admin', contact: '09123456780' }
+  for (const [endpoint, payload] of [
+    ['profile', name],
+    ['notification-preferences', preferences],
+    ['sessions', { currentPassword: adminPassword }],
+    ['password', { currentPassword: adminPassword, newPassword }],
+  ]) {
+    assert.equal((await guest('/admin/' + endpoint, 'PUT', payload)).status, 401)
+    assert.equal((await farmerSession('/admin/' + endpoint, 'PUT', payload)).status, 403)
+  }
+  assert.equal((await admin('/admin/notification-preferences', 'PUT', { requests: false })).status, 422)
+  assert.equal((await admin('/admin/profile', 'PUT', { ...name, contact: 'invalid' })).status, 422)
+  assert.equal((await admin('/admin/notification-preferences', 'PUT', preferences)).status, 200)
+  const saved = await admin('/admin/profile', 'PUT', { ...name, identifier: 'forged@example.invalid' })
+  assert.deepEqual(saved.body.state.adminSettings, { ...name, notifications: preferences })
+  assert.equal(saved.body.state.user.identifier, login.identifier)
+  assert.deepEqual((await otherSession('/state')).body.state.adminSettings, saved.body.state.adminSettings)
+
+  assert.equal((await admin('/admin/sessions', 'PUT', { currentPassword: 'wrong' })).status, 422)
+  assert.equal((await admin('/admin/password', 'PUT', { currentPassword: 'wrong', newPassword })).status, 422)
+  assert.equal((await admin('/admin/password', 'PUT', { currentPassword: adminPassword, newPassword: 'short' })).status, 422)
+  assert.equal((await otherSession('/state')).status, 200)
+  assert.equal((await admin('/admin/sessions', 'PUT', { currentPassword: adminPassword })).status, 200)
+  assert.equal((await otherSession('/state')).status, 401)
+  assert.equal((await admin('/state')).status, 200)
+
+  assert.equal((await otherSession('/auth/login', 'POST', login)).status, 200)
+  assert.equal((await admin('/admin/password', 'PUT', { currentPassword: adminPassword, newPassword })).status, 200)
+  assert.equal((await otherSession('/state')).status, 401)
+  assert.equal((await otherSession('/auth/login', 'POST', login)).status, 401)
+  assert.equal((await admin('/state')).status, 200)
+  assert.equal((await farmerSession('/state')).status, 200)
+  const signedIn = await otherSession('/auth/login', 'POST', { ...login, password: newPassword })
+  assert.equal(signedIn.status, 200)
+  assert.deepEqual(signedIn.body.state.adminSettings, saved.body.state.adminSettings)
+})
+
+test('Handover derives parties and inventory and verifies safe pickup and return atomically', async t => {
+  const app = await start(':memory:')
+  t.after(() => app.close())
+  const admin = client(app.base), renter = client(app.base)
+  assert.equal((await admin('/auth/login', 'POST', { identifier: 'admin@agriequip.ph', password: adminPassword })).status, 200)
+  assert.equal((await admin('/admin/profile', 'PUT', { name: 'Inspection Admin', contact: '' })).status, 200)
+  assert.equal((await renter('/auth/register', 'POST', farmer('95', 'Original Farmer'))).status, 200)
+  async function book(equipmentId) {
+    const booking = await renter('/rentals', 'POST', { equipmentId, startDate: day(2), endDate: day(2), pickup: 'Self pickup' })
+    assert.equal(booking.status, 200)
+    const path = '/rentals/' + booking.body.rental.id
+    assert.equal((await admin(path + '/status', 'PATCH', { status: 'Approved' })).status, 200)
+    assert.equal((await renter(path + '/status', 'PATCH', { status: 'Confirmed' })).status, 200)
+    return path
+  }
+  const path = await book('hand-tractor')
+  assert.equal((await renter('/profile', 'PUT', farmer('95', 'Current Farmer'))).status, 200)
+  const { rental, handover } = (await admin(path)).body
+  assert.equal(rental.farmer.name, 'Original Farmer')
+  assert.equal(handover.farmer.name, 'Current Farmer')
+  assert.equal(handover.administrator, 'Inspection Admin')
+  assert.equal(handover.accessories, 'Plow attachment included')
+  assert.equal((await renter(path)).body.handover, undefined)
+  const verified = { condition: 'Good', accessoriesStatus: 'All accounted for', inspectionConfirmed: true, safetyBriefing: true }
+  const status = (next, check) => admin(path + '/status', 'PATCH', { status: next, check })
+  for (const bad of [
+    { inspectionConfirmed: false }, { safetyBriefing: false }, { accessoriesStatus: undefined },
+    { condition: 'Damaged', notes: ' ' }, { condition: 'Major damage', notes: 'Bent frame' },
+    { accessoriesStatus: 'Damaged items' },
+  ]) assert.equal((await status('Active', { ...verified, ...bad })).status, 422)
+  assert.equal((await renter(path + '/status', 'PATCH', { status: 'Active', check: verified })).status, 403)
+  assert.equal((await admin(path)).body.rental.pickupCheck, undefined)
+  const equipment = (await admin('/state')).body.state.equipment.find(item => item.id === 'hand-tractor')
+  assert.equal((await admin('/equipment/hand-tractor', 'PUT', { ...equipment, available: false })).status, 200)
+  assert.equal((await status('Active', verified)).status, 409)
+  assert.equal((await admin('/equipment/hand-tractor', 'PUT', { ...equipment, accessories: 'Plow and tool kit' })).status, 200)
+  const pickup = await Promise.all([
+    status('Active', { ...verified, farmerNameOverride: 'Authorized Recipient', releasedBy: 'Fake Admin', at: '1900-01-01', accessories: 'Fake inventory' }),
+    status('Active', { ...verified, farmerNameOverride: 'Authorized Recipient' }),
+  ])
+  assert.deepEqual(pickup.map(result => result.status).sort(), [200, 409])
+  const collected = pickup.find(result => result.status === 200).body.rental
+  assert.equal(collected.pickupCheck.receivedBy, 'Authorized Recipient')
+  assert.equal(collected.pickupCheck.registeredFarmerName, 'Current Farmer')
+  assert.equal(collected.pickupCheck.releasedBy, 'Inspection Admin')
+  assert.equal(collected.pickupCheck.inspectedBy, 'Inspection Admin')
+  assert.equal(collected.pickupCheck.accessories, 'Plow and tool kit')
+  assert.equal(collected.pickupCheck.at, collected.history.at(-1).at)
+  assert.ok(Math.abs(Date.now() - Date.parse(collected.pickupCheck.at)) < 10000)
+  assert.equal((await admin('/admin/profile', 'PUT', { name: 'Return Admin', contact: '' })).status, 200)
+  assert.equal((await admin('/equipment/hand-tractor', 'PUT', { ...equipment, accessories: 'Replacement inventory' })).status, 200)
+  assert.equal((await admin(path)).body.handover.accessories, 'Plow and tool kit')
+  const damaged = { condition: 'Major damage', inspectionConfirmed: true, accessoriesStatus: 'Missing items', notes: 'Broken frame' }
+  assert.equal((await status('Completed', damaged)).status, 422)
+  const returned = await status('Completed', { ...damaged, accessoryNotes: 'Tool kit missing' })
+  assert.equal(returned.status, 200)
+  assert.equal(returned.body.rental.returnCheck.receivedBy, 'Return Admin')
+  assert.equal(returned.body.rental.returnCheck.returnedBy, 'Current Farmer')
+  assert.equal(returned.body.rental.returnCheck.accessoryNotes, 'Tool kit missing')
+  assert.equal(returned.body.rental.returnCheck.at, returned.body.rental.history.at(-1).at)
+  assert.deepEqual(returned.body.rental.pickupCheck, collected.pickupCheck)
+  assert.equal(returned.body.state.equipment.find(item => item.id === 'hand-tractor').available, false)
+  assert.equal(returned.body.state.reservations.length, 0)
+  assert.equal((await status('Completed', damaged)).status, 409)
+  const noAccessories = await book('hoe')
+  assert.equal((await admin(noAccessories)).body.handover.accessories, '')
+  const plainPickup = await admin(noAccessories + '/status', 'PATCH', { status: 'Active', check: { condition: 'Good', inspectionConfirmed: true, safetyBriefing: true } })
+  assert.equal(plainPickup.status, 200)
+  assert.equal(plainPickup.body.rental.pickupCheck.accessoriesStatus, undefined)
+  const plainReturn = await admin(noAccessories + '/status', 'PATCH', { status: 'Completed', check: { condition: 'Worn', inspectionConfirmed: true } })
+  assert.equal(plainReturn.status, 200)
+  assert.equal(plainReturn.body.rental.returnCheck.accessoriesStatus, undefined)
 })

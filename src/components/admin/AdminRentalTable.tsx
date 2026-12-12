@@ -1,28 +1,59 @@
 import { t } from '../../lib/language'
 import type { Rental } from '../../types'
 import { equipmentForRental } from '../../lib/equipmentStore'
-import { dateLabel, money } from '../../lib/rentals'
+import { dateLabel, money, rentalReference } from '../../lib/rentals'
+import { rentalDueState } from '../../lib/rentalActivity'
 import { StatusBadge } from '../RentalList'
 import { EquipmentPhoto } from '../EquipmentPhoto'
-import { rentalDueState } from '../../lib/rentalActivity'
+import { RentalReference } from '../RentalReference'
 
-export function AdminRentalTable({ rentals, onView }: { rentals: Rental[]; onView: (id: string) => void }) {
-  if (!rentals.length) return <div className="empty-state admin-empty"><h2>{t("No matching records")}</h2><p>{t("Farmer rental requests will appear here. Try another filter if records are already saved.")}</p></div>
-  return <div className="admin-table-scroll" role="region" aria-label={t("Rental records")} tabIndex={0}>
-    <table className="admin-table">
-      <caption className="sr-only">{t("Rental records from the farmer mobile module")}</caption>
-      <thead><tr><th scope="col">{t("Request / equipment")}</th><th scope="col">{t("Farmer")}</th><th scope="col">{t("Rental dates")}</th><th scope="col">{t("Status")}</th><th scope="col">{t("Estimate")}</th><th scope="col">{t("Details")}</th></tr></thead>
-      <tbody>{rentals.map((rental) => {
-        const item = equipmentForRental(rental)
-        return <tr key={rental.id}>
-          <td><div className="admin-equipment-cell"><div className="admin-equipment-thumbnail"><EquipmentPhoto item={item} /></div><div className="admin-equipment-meta"><strong>{item.name}</strong><span>{rental.id.slice(-8).toUpperCase()}{t(" · ")}{t(item.category)}</span><span>{item.owner}</span></div></div></td>
-          <td><strong>{rental.farmer?.name || 'Ka-Farmer'}</strong><span>{rental.farmer?.contact || 'Contact not recorded'}</span></td>
-          <td>{dateLabel(rental.startDate)}<span>{t("to ")}{dateLabel(rental.endDate)}</span>{rentalDueState(rental) && <span className="rental-due-badge">{t(rentalDueState(rental)!)}</span>}</td>
-          <td><StatusBadge status={rental.status} /></td>
-          <td><strong>{money(rental.total)}</strong><span>{t("No payment collected")}</span></td>
-          <td><button className="text-button" aria-label={t(`Review request ${rental.id.slice(-8).toUpperCase()}`)} onClick={() => onView(rental.id)}>{t("Review")}</button></td>
-        </tr>
-      })}</tbody>
-    </table>
+const columns = ['Request / equipment', 'Farmer', 'Rental dates', 'Status', 'Estimate', 'Details']
+
+export function AdminRentalTable({ rentals, onView, filtered = false }: {
+  rentals: Rental[]
+  onView: (id: string) => void
+  filtered?: boolean
+}) {
+  if (!rentals.length) return <div className="empty-state admin-empty">
+    <h2>{t(filtered ? 'No matching records' : 'No rental records yet')}</h2>
+    <p>{t(filtered ? 'Try a different search or status filter.' : 'Farmer rental requests will appear here.')}</p>
   </div>
+
+  return <table className="admin-table" role="table" aria-label={t('Rental records')}>
+    <thead role="rowgroup"><tr role="row">
+      {columns.map(column => <th key={column} scope="col" role="columnheader">{t(column)}</th>)}
+    </tr></thead>
+    <tbody role="rowgroup">{rentals.map(rental => {
+      const item = equipmentForRental(rental)
+      const due = rentalDueState(rental)
+      return <tr key={rental.id} role="row">
+        <td role="cell"><div className="admin-equipment-cell">
+          <div className="admin-equipment-thumbnail"><EquipmentPhoto item={item} /></div>
+          <div className="admin-equipment-meta">
+            <strong>{item.name}</strong>
+            <p>{t(item.category)} · {item.owner}</p>
+            <RentalReference id={rental.id} />
+          </div>
+        </div></td>
+        <td role="cell">
+          <span className="table-mobile-label" aria-hidden="true">{t('Farmer')}</span>
+          <strong>{rental.farmer?.name || 'Ka-Farmer'}</strong>
+          <p>{rental.farmer?.contact || t('Contact not recorded')}</p>
+        </td>
+        <td role="cell">
+          <span className="table-mobile-label" aria-hidden="true">{t('Rental dates')}</span>
+          {dateLabel(rental.startDate)}<p>{t('to ')}{dateLabel(rental.endDate)}</p>
+        </td>
+        <td role="cell">
+          <span className="table-mobile-label" aria-hidden="true">{t('Status')}</span>
+          <div className="rental-statuses"><StatusBadge status={rental.status} />{due && <StatusBadge status={due} />}</div>
+        </td>
+        <td role="cell">
+          <span className="table-mobile-label" aria-hidden="true">{t('Estimate')}</span>
+          <strong>{money(rental.total)}</strong><p>{t('No payment collected')}</p>
+        </td>
+        <td role="cell"><button className="text-button" aria-label={t('Review request {reference}').replace('{reference}', rentalReference(rental.id))} onClick={() => onView(rental.id)}>{t('Review')}</button></td>
+      </tr>
+    })}</tbody>
+  </table>
 }

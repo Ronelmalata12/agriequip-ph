@@ -1,10 +1,10 @@
 import { useSyncExternalStore } from 'react'
-import type { Equipment, FarmerInformation, OwnerRecord, Rental, RentalStatus, Role } from '../types'
+import type { AdminAccountSettings, Equipment, FarmerInformation, HandoverDetails, OwnerRecord, Rental, RentalStatus, Role } from '../types'
 export interface Account { id: string; role: Role; identifier: string }
 export type Reservation = Pick<Rental, 'id' | 'equipmentId' | 'startDate' | 'endDate' | 'status'>
-interface ServerState { user: Account; revision: number; equipment: Equipment[]; owners: OwnerRecord[]; rentals: Rental[]; reservations: Reservation[]; profile: FarmerInformation | null; readNotificationIds: string[] }
+interface ServerState { user: Account; demonstrationData?: boolean; revision: number; equipment: Equipment[]; owners: OwnerRecord[]; rentals: Rental[]; reservations: Reservation[]; profile: FarmerInformation | null; adminSettings: AdminAccountSettings | null; readNotificationIds: string[] }
 interface Snapshot extends Omit<ServerState, 'user'> { user: Account | null; status: 'loading' | 'ready' | 'error'; warning: string; pending: number }
-const empty = { revision: -1, equipment: [], owners: [], rentals: [], reservations: [], profile: null, readNotificationIds: [] }
+const empty = { demonstrationData: false, revision: -1, equipment: [], owners: [], rentals: [], reservations: [], profile: null, adminSettings: null, readNotificationIds: [] }
 let snapshot: Snapshot = { ...empty, user: null, status: 'loading', warning: '', pending: 0 }
 let generation = 0
 let refreshInFlight = false
@@ -19,7 +19,7 @@ async function send(path: string, method = 'GET', data?: unknown) {
   catch { throw new RequestError('Cannot reach the server. Check your connection and try again.', 0) }
   const result = await response.json().catch(() => ({}))
   if (!response.ok) throw new RequestError(result.error || 'The request could not be completed.', response.status)
-  return result as { user?: Account | null; state?: ServerState; rental?: Rental }
+  return result as { user?: Account | null; state?: ServerState; rental?: Rental; handover?: HandoverDetails }
 }
 function apply(state: ServerState) {
   if (snapshot.user?.id === state.user.id && state.revision < snapshot.revision) return
@@ -58,6 +58,18 @@ export async function mutate(path: string, method: 'POST' | 'PUT' | 'PATCH', dat
     return { error: (error as Error).message }
   } finally { if (current === generation) emit({ ...snapshot, pending: Math.max(0, snapshot.pending - 1) }) }
 }
+export async function acknowledgeRentalUpdates(ids: string[]) {
+  const current = generation
+  // Reading details should not block booking actions or show the global saving indicator.
+  try {
+    const { state } = await send("/notifications/read", "POST", { ids })
+    if (current === generation && state) apply(state)
+    return Boolean(state)
+  } catch (error) {
+    // Session polling handles a sign-out or expired session.
+    return current !== generation || (error instanceof RequestError && error.status === 401)
+  }
+}
 export function changeRentalStatus(id: string, status: RentalStatus, details: unknown = {}) { return mutate(`/rentals/${encodeURIComponent(id)}/status`, 'PATCH', { ...(details as object), status }) }
 export async function refreshRecords() {
   if (!snapshot.user || refreshInFlight || snapshot.pending) return
@@ -70,4 +82,13 @@ export async function refreshRecords() {
       else emit({ ...snapshot, warning: 'Updates paused. Reconnecting to the server…' })
     }
   } finally { refreshInFlight = false }
+}
+
+export async function getHandoverDetails(id: string): Promise<{ details?: HandoverDetails; error: string }> {
+  try {
+    const { handover } = await send('/rentals/' + encodeURIComponent(id))
+    return handover ? { details: handover, error: '' } : { error: 'This rental is no longer ready for a handover check.' }
+  } catch (error) {
+    return { error: (error as Error).message }
+  }
 }

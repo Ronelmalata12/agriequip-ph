@@ -33,11 +33,36 @@ export function days(start, end) {
   if (count > 365) throw new AppError('Choose a rental period of 365 days or less.')
   return count
 }
-export function inspection(value, pickup) {
+export function equipmentAccessories(snapshot, equipment) {
+  const recorded = equipment.accessories ?? snapshot?.accessories
+  if (typeof recorded === 'string') return recorded.trim()
+  // Older listings kept inclusions alongside specifications. Ignore explicit exclusions.
+  return (snapshot?.specs ?? equipment.specs ?? []).filter(spec =>
+    !/\b(?:not included|excluded)\b/i.test(spec) && /\b(?:included|attachment)\b/i.test(spec),
+  ).join('\n')
+}
+export function inspection(value, { pickup, farmerName, administrator, administratorId, accessories, at }) {
   const check = value ?? {}
-  const result = { receivedBy: required(check.receivedBy, 'received-by name', 100), accessories: required(check.accessories, 'accessories', 400), condition: check.condition, accessoriesStatus: check.accessoriesStatus, inspectionConfirmed: check.inspectionConfirmed === true, safetyBriefing: check.safetyBriefing === true, notes: optional(check.notes) }
-  if (!['Good', 'Worn', 'Damaged'].includes(result.condition) || !['All accounted for', 'Missing items'].includes(result.accessoriesStatus)) throw new AppError('Choose valid condition and accessories statuses.')
-  if (!result.inspectionConfirmed || (pickup && !result.safetyBriefing)) throw new AppError('Confirm the inspection and required handover checks.')
-  if ((result.condition === 'Damaged' || result.accessoriesStatus === 'Missing items') && !result.notes) throw new AppError('Add notes explaining the damage or missing accessories.')
-  return { ...result, at: new Date().toISOString() }
+  if (!['Good', 'Worn', 'Damaged', 'Major damage'].includes(check.condition)) throw new AppError('Choose an equipment condition.')
+  if (pickup && check.condition === 'Major damage') throw new AppError('Resolve major damage and inspect the equipment again before release.')
+  if (check.inspectionConfirmed !== true || (pickup && check.safetyBriefing !== true)) throw new AppError('Confirm the inspection and required handover checks.')
+
+  const notes = optional(check.notes)
+  if (['Damaged', 'Major damage'].includes(check.condition) && !notes) throw new AppError('Describe the equipment damage before continuing.')
+  const accessoriesStatus = accessories ? check.accessoriesStatus : undefined
+  if (accessories && !['All accounted for', 'Missing items', 'Damaged items'].includes(accessoriesStatus)) throw new AppError('Choose an accessories status.')
+  const accessoryIssue = accessoriesStatus === 'Missing items' || accessoriesStatus === 'Damaged items'
+  // Older clients used the general notes field for accessory issues.
+  const accessoryNotes = accessoryIssue ? optional(check.accessoryNotes ?? (typeof check.accessories === 'string' ? check.notes : undefined)) : undefined
+  if (accessoryIssue && !accessoryNotes) throw new AppError('Describe the missing or damaged accessories.')
+
+  const correction = check.farmerNameOverride ?? (pickup ? check.receivedBy : undefined)
+  const actualFarmer = required(correction ?? farmerName, pickup ? 'received-by name' : 'returned-by name', 100)
+  return {
+    at, condition: check.condition, accessories, accessoriesStatus, accessoryNotes, notes,
+    registeredFarmerName: farmerName, inspectedBy: administrator, administratorId,
+    receivedBy: pickup ? actualFarmer : administrator,
+    ...(pickup ? { releasedBy: administrator } : { returnedBy: actualFarmer }),
+    inspectionConfirmed: true, safetyBriefing: pickup,
+  }
 }

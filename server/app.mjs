@@ -2,9 +2,11 @@ import { createServer } from 'node:http'
 import { randomBytes, randomUUID, createHash } from 'node:crypto'
 import { readFile, stat } from 'node:fs/promises'
 import { resolve, extname, sep } from 'node:path'
-import { openDatabase, hashPassword, verifyPassword } from './database.mjs'
-import { AppError, required, optional, mobile, profile, days, inspection } from './validation.mjs'
+import { openDatabase, hashPassword, verifyPassword, isDemonstrationDatabase } from './database.mjs'
+import { AppError, required, optional, mobile, profile, days, equipmentAccessories, inspection } from './validation.mjs'
 import { categories, equipment as samples } from '../src/data/equipment.ts'
+
+import { rentalTransitions, rentalCharges } from './rental-workflow.mjs'
 
 const hash = value => createHash('sha256').update(value).digest('hex')
 const publicUser = user => ({ id: user.id, role: user.role, identifier: user.identifier })
@@ -17,10 +19,33 @@ const password = value => {
   return value
 }
 const parseRows = rows => rows.map(row => JSON.parse(row.data))
+const rentalFromRow = row => ({ ...JSON.parse(row.data), farmerAccountId: row.user_id })
+const farmerProfile = user => {
+  const { name = '', barangay = '', farmLocation = '' } = JSON.parse(user.profile) ?? {}
+  return { name, contact: user.identifier, barangay, farmLocation }
+}
+const adminSettings = user => {
+  const saved = JSON.parse(user.profile) ?? {}
+  return {
+    name: saved.name ?? '',
+    contact: saved.contact ?? '',
+    notifications: {
+      requests: saved.notifications?.requests !== false,
+      bookingChanges: saved.notifications?.bookingChanges !== false,
+      returnReminders: saved.notifications?.returnReminders !== false,
+    },
+  }
+}
+const sessionToken = req => /(?:^|;\s*)agriequip_session=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie ?? '')?.[1]
 const mimeTypes = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.ico': 'image/x-icon' }
 
-export function createApplication({ databasePath, adminEmail = 'admin@agriequip.ph', adminPassword, secureCookies = false, appOrigin = '', staticDir = '' }) {
+export function createApplication({ databasePath, adminEmail = 'admin@agriequip.ph', adminPassword, secureCookies = false, appOrigin = '', staticDir = '', allowDemonstrationData = false }) {
   const db = openDatabase(databasePath)
+  const demonstrationData = isDemonstrationDatabase(db)
+  if (demonstrationData && !allowDemonstrationData) {
+    db.close()
+    throw new Error("This database contains demonstration data. Use npm run demo:start or choose a production database.")
+  }
   if (!db.prepare("SELECT id FROM users WHERE role='Admin' LIMIT 1").get()) {
     if (!adminPassword) { db.close(); throw new Error('Set ADMIN_PASSWORD to create the first administrator account.') }
     password(adminPassword)
@@ -37,7 +62,7 @@ export function createApplication({ databasePath, adminEmail = 'admin@agriequip.
     } catch (error) { db.exec('ROLLBACK'); throw error }
   }
   const currentUser = req => {
-    const token = /(?:^|;\s*)agriequip_session=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie ?? '')?.[1]
+    const token = sessionToken(req)
     return token ? db.prepare('SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?').get(hash(token), Date.now()) : undefined
   }
   const session = (res, user) => {
@@ -47,13 +72,14 @@ export function createApplication({ databasePath, adminEmail = 'admin@agriequip.
     res.setHeader('Set-Cookie', `agriequip_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800${secureCookies ? '; Secure' : ''}`)
   }
   const state = user => ({
-    user: publicUser(user), revision: db.prepare('SELECT revision FROM metadata WHERE id=1').get().revision,
+    user: publicUser(user), demonstrationData, revision: db.prepare('SELECT revision FROM metadata WHERE id=1').get().revision,
     equipment: parseRows(db.prepare('SELECT data FROM equipment ORDER BY rowid').all()),
     owners: parseRows(db.prepare('SELECT data FROM owners ORDER BY rowid').all()).map(owner => user.role === 'Admin' ? owner : { ...owner, notes: '' }),
-    rentals: parseRows(user.role === 'Admin' ? db.prepare('SELECT data FROM rentals ORDER BY rowid DESC').all() : db.prepare('SELECT data FROM rentals WHERE user_id=? ORDER BY rowid DESC').all(user.id)),
+    rentals: (user.role === 'Admin' ? db.prepare('SELECT data,user_id FROM rentals ORDER BY rowid DESC').all() : db.prepare('SELECT data,user_id FROM rentals WHERE user_id=? ORDER BY rowid DESC').all(user.id)).map(rentalFromRow),
     // Dates only: a farmer never receives another farmer's name, address, or history.
     reservations: db.prepare("SELECT id,equipment_id AS equipmentId,start_date AS startDate,end_date AS endDate,status FROM rentals WHERE status IN ('Approved','Confirmed','Active')").all(),
-    profile: user.role === 'Farmer' ? JSON.parse(user.profile) : null,
+    profile: user.role === 'Farmer' ? farmerProfile(user) : null,
+    adminSettings: user.role === 'Admin' ? adminSettings(user) : null,
     readNotificationIds: db.prepare('SELECT notification_id FROM notification_reads WHERE user_id=?').all(user.id).map(row => row.notification_id),
   })
   const getItem = id => {
@@ -68,7 +94,22 @@ export function createApplication({ databasePath, adminEmail = 'admin@agriequip.
   const getRental = (id, user) => {
     const row = db.prepare('SELECT * FROM rentals WHERE id=?').get(id)
     if (!row || (user.role !== 'Admin' && row.user_id !== user.id)) throw new AppError('Rental not found.', 404)
-    return { ...row, rental: JSON.parse(row.data) }
+    return { ...row, rental: rentalFromRow(row) }
+  }
+  const handoverDetails = (record, user, equipment) => {
+    const { rental } = record
+    const account = db.prepare('SELECT identifier,profile FROM users WHERE id=?').get(record.user_id)
+    const registered = account ? farmerProfile(account) : undefined
+    const farmer = {
+      name: registered?.name || rental.farmer?.name || '',
+      contact: registered?.contact || rental.farmer?.contact || '',
+      barangay: registered?.barangay || rental.farmer?.barangay || '',
+      farmLocation: registered?.farmLocation || rental.farmer?.farmLocation || '',
+    }
+    return {
+      farmer, administrator: adminSettings(user).name || user.role, equipmentAvailable: equipment.available,
+      accessories: rental.pickupCheck?.accessories ?? equipmentAccessories(rental.equipmentSnapshot, equipment),
+    }
   }
   const requireAdmin = user => { if (user.role !== 'Admin') throw new AppError('Administrator access is required.', 403) }
   const reply = (res, value, status = 200) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(value)) }
@@ -79,13 +120,13 @@ export function createApplication({ databasePath, adminEmail = 'admin@agriequip.
     for await (const chunk of req) { length += chunk.length; if (length > 1_500_000) throw new AppError('Request is too large.', 413); content += chunk }
     try { const value = JSON.parse(content); if (!value || typeof value !== 'object' || Array.isArray(value)) throw 0; return value } catch { throw new AppError('Invalid JSON request.', 400) }
   }
-  const rateLimit = req => {
-    const key = req.socket.remoteAddress ?? 'unknown'
+  const rateLimit = (req, bucket = 'login') => {
+    const key = bucket + ':' + (req.socket.remoteAddress ?? 'unknown')
     const now = Date.now()
     for (const [id, item] of attempts) if (item.reset < now) attempts.delete(id)
     const item = attempts.get(key) ?? { count: 0, reset: now + 15 * 60000 }
     item.count++; attempts.set(key, item)
-    if (item.count > 40) throw new AppError('Too many sign-in attempts. Try again in 15 minutes.', 429)
+    if (item.count > 40) throw new AppError(bucket === 'login' ? 'Too many sign-in attempts. Try again in 15 minutes.' : 'Too many security attempts. Try again in 15 minutes.', 429)
   }
   const server = createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff')
@@ -128,7 +169,11 @@ export function createApplication({ databasePath, adminEmail = 'admin@agriequip.
         const user = currentUser(req)
         if (!user) throw new AppError('Please sign in to continue.', 401)
         if (method === 'GET' && path === '/api/state') return reply(res, { state: state(user) })
-        if (method === 'GET' && /^\/api\/rentals\/[^/]+$/.test(path)) return reply(res, { rental: getRental(path.split('/').at(-1), user).rental })
+        if (method === 'GET' && /^\/api\/rentals\/[^/]+$/.test(path)) {
+          const record = getRental(path.split('/').at(-1), user)
+          const eligible = user.role === 'Admin' && ['Confirmed', 'Active'].includes(record.rental.status)
+          return reply(res, { rental: record.rental, ...(eligible && { handover: handoverDetails(record, user, getItem(record.equipment_id)) }) })
+        }
         if (method === 'GET' && path.startsWith('/api/images/')) {
           const file = db.prepare('SELECT * FROM images WHERE id=?').get(path.split('/').at(-1))
           if (!file) throw new AppError('Image not found.', 404)
@@ -143,7 +188,35 @@ export function createApplication({ databasePath, adminEmail = 'admin@agriequip.
         }
         let rental
         write(() => {
-          if (method === 'PUT' && path === '/api/profile') {
+          if (method === 'PUT' && ['/api/admin/profile', '/api/admin/notification-preferences', '/api/admin/password', '/api/admin/sessions'].includes(path)) {
+            requireAdmin(user)
+            // Recheck the session after reading the request body, in case another device revoked it.
+            const account = currentUser(req)
+            if (!account) throw new AppError('Please sign in to continue.', 401)
+            if (path === '/api/admin/profile' || path === '/api/admin/notification-preferences') {
+              const settings = adminSettings(account)
+              if (path === '/api/admin/profile') {
+                settings.name = required(input.name, 'full name', 100)
+                const contact = optional(input.contact, 20)
+                settings.contact = contact ? mobile(contact) : ''
+              } else {
+                const { requests, bookingChanges, returnReminders } = input
+                if (![requests, bookingChanges, returnReminders].every(value => typeof value === 'boolean')) throw new AppError('Choose which notification categories to include.')
+                settings.notifications = { requests, bookingChanges, returnReminders }
+              }
+              db.prepare('UPDATE users SET profile=? WHERE id=?').run(JSON.stringify(settings), account.id)
+            } else {
+              rateLimit(req, 'admin-security')
+              const current = typeof input.currentPassword === 'string' && input.currentPassword.length <= 128 ? input.currentPassword : ''
+              if (!verifyPassword(current, account.password_hash)) throw new AppError('Current password is incorrect.', 422)
+              if (path === '/api/admin/password') {
+                const next = password(input.newPassword)
+                if (next === current) throw new AppError('Choose a different new password.')
+                db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(hashPassword(next), account.id)
+              }
+              db.prepare('DELETE FROM sessions WHERE user_id=? AND token_hash<>?').run(account.id, hash(sessionToken(req)))
+            }
+          } else if (method === 'PUT' && path === '/api/profile') {
             if (user.role !== 'Farmer') throw new AppError('Only farmers have a rental profile.', 403)
             const details = profile(input)
             const duplicate = db.prepare('SELECT id FROM users WHERE identifier=? AND id<>?').get(details.contact, user.id)
@@ -169,6 +242,7 @@ export function createApplication({ databasePath, adminEmail = 'admin@agriequip.
             if (![input.rate, input.deliveryFee].every(value => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 10000000 && Math.abs(value * 100 - Math.round(value * 100)) < 0.000001) || input.rate <= 0) throw new AppError('Enter valid prices with at most two decimal places.')
             if (!Array.isArray(input.specs) || input.specs.length > 30) throw new AppError('Enter up to 30 specifications.')
             const item = { id, ownerId: JSON.parse(ownerRow.data).id, owner: JSON.parse(ownerRow.data).name, name: required(input.name, 'equipment name', 100), location: required(input.location, 'location', 200), description: required(input.description, 'description'), category: input.category, art: input.art, rate: input.rate, deliveryFee: input.deliveryFee, available: input.available, specs: input.specs.map(text => required(text, 'specification', 250)) }
+            if (input.accessories !== undefined) item.accessories = optional(input.accessories, 400)
             if (input.photo) {
               if (typeof input.photo !== 'string') throw new AppError('Upload a valid equipment photo.')
               const match = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(input.photo)
@@ -190,30 +264,52 @@ export function createApplication({ databasePath, adminEmail = 'admin@agriequip.
             const count = days(input.startDate, input.endDate)
             availability(item.id, input.startDate, input.endDate)
             if (!['Self pickup', 'Owner delivery'].includes(input.pickup)) throw new AppError('Choose a pickup method.')
-            if (db.prepare("SELECT id FROM rentals WHERE user_id=? AND equipment_id=? AND start_date=? AND end_date=? AND status IN ('Pending','Approved','Confirmed','Active')").get(user.id, item.id, input.startDate, input.endDate)) throw new AppError('You already requested this equipment for these dates.', 409)
+            // Pending requests compete across farmers, but a farmer cannot request the same equipment for overlapping dates.
+            if (db.prepare("SELECT id FROM rentals WHERE user_id=? AND equipment_id=? AND start_date<=? AND end_date>=? AND status IN ('Pending','Approved','Confirmed','Active')").get(user.id, item.id, input.endDate, input.startDate)) throw new AppError("You already have a request for this equipment that overlaps these dates.", 409)
+            const account = db.prepare('SELECT identifier,profile FROM users WHERE id=?').get(user.id)
+            const saved = farmerProfile(account)
+            const missing = ['name', 'barangay', 'farmLocation'].filter(field => typeof saved[field] !== 'string' || !saved[field].trim())
+            const completion = Object.fromEntries(missing.map(field => [field, input.profileCompletion?.[field]]))
+            const farmer = profile({ ...saved, ...completion })
+            if (missing.length) db.prepare('UPDATE users SET profile=? WHERE id=?').run(JSON.stringify(farmer), user.id)
             let delivery
             if (input.pickup === 'Owner delivery') {
-              delivery = { address: required(input.delivery?.address, 'delivery address', 250), landmark: optional(input.delivery?.landmark, 200), preferredTime: input.delivery?.preferredTime }
+              delivery = { address: required(input.delivery?.address ?? farmer.farmLocation, 'delivery address', 250), landmark: optional(input.delivery?.landmark, 200), preferredTime: input.delivery?.preferredTime ?? 'Flexible' }
               if (!['Morning (8 AM–12 PM)', 'Afternoon (1–5 PM)', 'Flexible'].includes(delivery.preferredTime)) throw new AppError('Choose a preferred delivery time.')
             }
-            const fee = input.pickup === 'Owner delivery' ? item.deliveryFee : 0
+            const charges = rentalCharges(item, count, input.pickup)
             const at = new Date().toISOString()
-            rental = { id: randomUUID(), equipmentId: item.id, equipmentSnapshot: item, startDate: input.startDate, endDate: input.endDate, pickup: input.pickup, farmer: profile(JSON.parse(user.profile)), delivery, notes: optional(input.notes), dailyRate: item.rate, deliveryFee: fee, total: Math.round((count * item.rate + fee) * 100) / 100, status: 'Pending', createdAt: at, history: [{ id: randomUUID(), status: 'Pending', actor: 'Farmer', at }] }
+            rental = { id: randomUUID(), equipmentId: item.id, equipmentSnapshot: item, startDate: input.startDate, endDate: input.endDate, pickup: input.pickup, farmer, farmerAccountId: user.id, delivery, notes: optional(input.notes), ...charges, status: 'Pending', createdAt: at, history: [{ id: randomUUID(), status: 'Pending', actor: 'Farmer', at }] }
             db.prepare('INSERT INTO rentals VALUES (?,?,?,?,?,?,?)').run(rental.id, user.id, item.id, rental.startDate, rental.endDate, rental.status, JSON.stringify(rental))
           } else if (method === 'PATCH' && /^\/api\/rentals\/[^/]+\/status$/.test(path)) {
             const record = getRental(path.split('/')[3], user)
             rental = record.rental
             const next = input.status
-            const transitions = { Pending: ['Approved', 'Rejected', 'Cancelled'], Approved: ['Confirmed', 'Cancelled'], Confirmed: ['Active', 'Cancelled'], Active: ['Completed'] }
-            if (!transitions[rental.status]?.includes(next)) throw new AppError('This rental cannot move to that status.', 409)
+            if (!rentalTransitions[rental.status]?.includes(next)) throw new AppError('This rental cannot move to that status.', 409)
             if (['Confirmed', 'Cancelled'].includes(next) ? user.role !== 'Farmer' : user.role !== 'Admin') throw new AppError('This action is not available for this role.', 403)
             const reason = ['Rejected', 'Cancelled'].includes(next) ? required(input.reason, 'reason') : optional(input.reason)
             const note = optional(input.note)
             if (['Approved', 'Confirmed'].includes(next)) { days(rental.startDate, rental.endDate); availability(rental.equipmentId, rental.startDate, rental.endDate, rental.id) }
-            if (next === 'Active') rental.pickupCheck = inspection(input.check, true)
-            if (next === 'Completed') rental.returnCheck = inspection(input.check, false)
+            const at = new Date().toISOString()
+            if (next === 'Active' || next === 'Completed') {
+              const pickup = next === 'Active'
+              const equipment = getItem(record.equipment_id)
+              const details = handoverDetails(record, user, equipment)
+              if (pickup && !equipment.available) throw new AppError('This equipment is under maintenance. Resolve the issue before release.', 409)
+              const check = inspection(input.check, {
+                pickup, at, farmerName: details.farmer.name, administrator: details.administrator,
+                administratorId: user.id, accessories: details.accessories,
+              })
+              if (pickup) rental.pickupCheck = check
+              else {
+                rental.returnCheck = check
+                if (check.condition === 'Major damage') {
+                  db.prepare('UPDATE equipment SET data=? WHERE id=?').run(JSON.stringify({ ...equipment, available: false }), equipment.id)
+                }
+              }
+            }
             rental.status = next
-            rental.history.push({ id: randomUUID(), status: next, actor: user.role, at: new Date().toISOString(), reason, note })
+            rental.history.push({ id: randomUUID(), status: next, actor: user.role, at, reason, note })
             db.prepare('UPDATE rentals SET status=?,data=? WHERE id=?').run(next, JSON.stringify(rental), rental.id)
           } else if (method === 'POST' && path === '/api/notifications/read') {
             if (!Array.isArray(input.ids) || input.ids.length > 1000) throw new AppError('Choose up to 1000 notifications.')

@@ -5,8 +5,8 @@ import { Icon } from '../Icon'
 import { LanguageSelect } from '../LanguageSelect'
 import { t } from '../../lib/language'
 import '../../Login.css'
-export function LoginPage() {
-  const [register, setRegister] = useState(false)
+export function LoginPage({ startRegistration = false }: { startRegistration?: boolean }) {
+  const [register, setRegister] = useState(startRegistration)
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)

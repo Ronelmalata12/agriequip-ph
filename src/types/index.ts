@@ -1,4 +1,4 @@
-export type Page = 'Dashboard' | 'Rental Requests' | 'Transactions' | 'Equipment Management' | 'Owners & Cooperatives' | 'Notifications'
+export type Page = 'Dashboard' | 'Rental Requests' | 'Transactions' | 'Equipment Management' | 'Owners & Cooperatives' | 'Settings' | 'Notifications'
 export type Role = 'Farmer' | 'Admin'
 export type Category = 'Land preparation' | 'Crop care' | 'Irrigation' | 'Harvesting' | 'Transport' | 'Hand tools'
 export type RentalStatus = 'Pending' | 'Approved' | 'Confirmed' | 'Active' | 'Completed' | 'Rejected' | 'Cancelled'
@@ -16,9 +16,22 @@ export interface Equipment {
   available: boolean
   description: string
   specs: string[]
+  accessories?: string
   art: 'tractor' | 'tiller' | 'sprayer' | 'pump' | 'farm-tractor' | 'harvester' | 'thresher' | 'trailer' | 'wheelbarrow' | 'cutter' | 'hoe' | 'rake' | 'shovel' | 'bolo' | 'sickle'
   photo?: string
   photoLabel?: string
+}
+
+export interface AdminNotificationPreferences {
+  requests: boolean
+  bookingChanges: boolean
+  returnReminders: boolean
+}
+
+export interface AdminAccountSettings {
+  name: string
+  contact: string
+  notifications: AdminNotificationPreferences
 }
 
 export interface FarmerInformation {
@@ -47,6 +60,7 @@ export interface Rental {
   createdAt: string
   // Optional for compatibility with requests saved before these features existed.
   farmer?: FarmerInformation
+  farmerAccountId?: string
   delivery?: DeliveryDetails
   notes?: string
   equipmentSnapshot?: Equipment
@@ -75,12 +89,35 @@ export interface RentalEvent {
   note?: string
 }
 
+export interface HandoverDetails {
+  farmer: FarmerInformation
+  administrator: string
+  accessories: string
+  equipmentAvailable: boolean
+}
+
+export interface HandoverSubmission {
+  condition: HandoverCheck['condition']
+  accessoriesStatus?: HandoverCheck['accessoriesStatus']
+  inspectionConfirmed: boolean
+  safetyBriefing?: boolean
+  farmerNameOverride?: string
+  notes?: string
+  accessoryNotes?: string
+}
+
 export interface HandoverCheck {
   at: string
   receivedBy: string
-  condition: 'Good' | 'Worn' | 'Damaged'
+  condition: 'Good' | 'Worn' | 'Damaged' | 'Major damage'
   accessories: string
-  accessoriesStatus: 'All accounted for' | 'Missing items'
+  accessoriesStatus?: 'All accounted for' | 'Missing items' | 'Damaged items'
+  accessoryNotes?: string
+  registeredFarmerName?: string
+  releasedBy?: string
+  returnedBy?: string
+  inspectedBy?: string
+  administratorId?: string
   inspectionConfirmed: boolean
   safetyBriefing: boolean
   notes: string
@@ -89,5 +126,5 @@ export interface HandoverCheck {
 export interface TransitionDetails {
   reason?: string
   note?: string
-  check?: Omit<HandoverCheck, 'at'>
+  check?: HandoverSubmission
 }

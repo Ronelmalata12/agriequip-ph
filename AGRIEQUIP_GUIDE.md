@@ -4,6 +4,27 @@ AgriEquip PH now uses one responsive website and a shared Node.js + SQLite backe
 
 See [README.md](README.md) for installation, administrator configuration, phone testing, production startup, database storage, and verification commands. Older presentation instructions about browser-only records and fixed sample login credentials no longer apply.
 
+## Techno Fair demonstration data
+
+Use the separate demo database to show a populated system without changing your regular accounts or rental records.
+
+```powershell
+npm.cmd run build
+npm.cmd run demo:seed
+npm.cmd run demo:start
+```
+
+Open **http://127.0.0.1:3002** on the demo computer. Use a separate browser profile or an incognito window to show both roles. Generated sign-ins are in **data/agriequip-demo-accounts.txt**, outside Git. Use **Isabela de la Cruz (Demo)** for the farmer walkthrough and the demo administrator for approvals.
+
+- **Rental requests.** All seven statuses are represented. The pending Hand Tractor request and approved Power Tiller request are ready to advance.
+- **Transactions.** Confirmed, active, completed, and cancelled rentals feed the existing transaction view. All amounts are estimates.
+- **Handover.** The completed Rice Thresher includes pickup and return records. The active Water Pump is due today on the seed date. The active Hoe has no accessories recorded.
+- **Notifications.** Rental history and due dates generate in-app notifications. Completed examples include read notifications.
+
+Running **demo:seed** again preserves the current demo records. To refresh the sample dates after rehearsal, stop the demo server and run **npm.cmd run demo:seed -- --reset**. This replaces the demo records and generates new passwords. To clear the demo records and credentials, stop the demo server and run **npm.cmd run demo:clear**.
+
+The demo-only file is **data/agriequip-demo.sqlite**. Use the regular database for deployment. The regular server rejects the demo database, and the deployment image excludes the local data directory. The original fictional starter catalog follows its normal initialization.
+
 ## Farmer workflow
 
 1. Create a farmer account and sign in with the registered mobile number.

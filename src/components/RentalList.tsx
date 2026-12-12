@@ -5,11 +5,11 @@ import type { Rental, RentalStatus } from '../types'
 import { EquipmentArt } from './EquipmentArt'
 import { Icon } from './Icon'
 
-export function StatusBadge({ status }: { status: RentalStatus }) {
-  return <span className={`status-badge status-${status.toLowerCase()}`}>{t(status)}</span>
+export function StatusBadge({ status }: { status: RentalStatus | 'Overdue' | 'Due today' | 'Due tomorrow' }) {
+  return <span className={`status-badge status-${status.toLowerCase().replaceAll(' ', '-')}`}>{t(status)}</span>
 }
 
-export function RentalList({ rentals, owner = false, onStatus, onBrowse }: { rentals: Rental[]; owner?: boolean; onStatus: (id: string, status: RentalStatus) => void; onBrowse: () => void }) {
+export function RentalList({ rentals, owner = false, onStatus, onBrowse }: { rentals: Rental[]; owner?: boolean; onStatus: (id: string, status: RentalStatus | 'Overdue' | 'Due today' | 'Due tomorrow') => void; onBrowse: () => void }) {
   if (!rentals.length) return <div className="empty-state"><span className="empty-icon"><Icon name="rentals" size={30} /></span><h3>{owner ? t('No incoming requests yet') : t('Your next harvest starts here')}</h3><p>{owner ? t('Create a request as a Farmer, then switch back here to manage it.') : t('Find the right equipment and send your first rental request.')}</p><button className="button primary" onClick={onBrowse}>{t("Browse equipment ")}<Icon name="arrow" size={18} /></button></div>
   return <div className="rental-list">{rentals.map((rental) => {
     const item = equipment.find((e) => e.id === rental.equipmentId)!

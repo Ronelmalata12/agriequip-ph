@@ -2,17 +2,24 @@
 
 :root {
   font-family: 'DM Sans', 'Segoe UI', sans-serif;
-  color: #26392f;
-  background: #f7f8f3;
+  color: var(--text);
+  background: var(--background);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   color-scheme: light;
-  --green: #214f3b;
-  --green-deep: #193f30;
-  --muted: #68756c;
-  --border: #e2e7dd;
+  --green: #1B4D3E;
+  --green-deep: #143B2F;
+  --green-secondary: #4F7942;
+  --green-light: #EAF2E6;
+  --background: #F6F8F5;
+  --surface: #FFFFFF;
+  --text: #20352B;
+  --muted: #526559;
+  --border: #DDE5DA;
+  --card-radius: 12px;
+  --card-shadow: 0 1px 3px #20352b0a;
 }
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; }
@@ -26,9 +33,9 @@ h1, h2, h3, h4 { font-family: 'Manrope', 'Segoe UI', sans-serif; }
 button svg, .location svg, .topbar svg { flex-shrink: 0; }
 button { border: 0; }
 a { color: inherit; }
-input, select, textarea { color: #26392f; background: white; border: 1px solid #cdd6ca; border-radius: 9px; min-height: 46px; padding: 10px 12px; min-width: 0; }
+input, select, textarea { color: var(--text); background: var(--surface); border: 1px solid #cdd6ca; border-radius: 9px; min-height: 46px; padding: 10px 12px; min-width: 0; }
 textarea { width: 100%; resize: vertical; line-height: 1.6; }
-input::placeholder { color: #788479; }
+input::placeholder { color: var(--muted); }
 input[type='date'] { width: 100%; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }

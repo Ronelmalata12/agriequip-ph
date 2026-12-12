@@ -12,7 +12,11 @@ export function verifyPassword(password, stored) {
   const [salt, hash] = stored.split(':')
   return timingSafeEqual(Buffer.from(hash, 'hex'), scryptSync(password, salt, 64))
 }
-export function openDatabase(path) {
+export function isDemonstrationDatabase(db) {
+  return Boolean(db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='agriequip_demonstration_v1'").get())
+}
+
+export function openDatabase(path, { seedCatalog = true } = {}) {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true })
   const db = new DatabaseSync(path)
   db.exec(`PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;
@@ -28,7 +32,7 @@ export function openDatabase(path) {
     CREATE TABLE IF NOT EXISTS metadata (id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL);
     INSERT OR IGNORE INTO metadata VALUES (1,0);`)
   // Only seed a new database. Never overwrite an admin's edited listings on restart.
-  if (!db.prepare('SELECT id FROM equipment LIMIT 1').get()) {
+  if (seedCatalog && !isDemonstrationDatabase(db) && !db.prepare('SELECT id FROM equipment LIMIT 1').get()) {
     db.exec('BEGIN IMMEDIATE')
     try {
       const names = [...new Set(equipment.map(item => item.owner))]

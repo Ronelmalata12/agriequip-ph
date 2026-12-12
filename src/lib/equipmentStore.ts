@@ -11,6 +11,7 @@ export function isEquipment(value: unknown): value is Equipment {
     && categories.includes(e.category) && artKinds.has(e.art)
     && Number.isFinite(e.rate) && e.rate > 0 && Number.isFinite(e.deliveryFee) && e.deliveryFee >= 0
     && typeof e.available === 'boolean' && Array.isArray(e.specs) && e.specs.every(s => typeof s === 'string')
+    && (e.accessories === undefined || (typeof e.accessories === 'string' && e.accessories.length <= 400))
     && (e.photo === undefined || (typeof e.photo === 'string' && e.photo.length <= 1_500_000 && (/^(data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+|\/api\/images\/[a-f0-9-]+)$/.test(e.photo))))
     && (e.photoLabel === undefined || typeof e.photoLabel === 'string') && (e.ownerId === undefined || typeof e.ownerId === 'string')
 }

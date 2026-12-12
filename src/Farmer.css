@@ -1,21 +1,34 @@
-.farmer-workspace { --farmer-caption: 10px; --farmer-small: 11px; --farmer-body: 12px; --farmer-title: 14px; --farmer-number: 18px; --farmer-heading: 22px; --farmer-hero: 24px; max-width: none; min-height: 100dvh; height: auto; display: flex; flex-direction: column; overflow: visible; margin: 0; background: #f8f9f3;  color: #293d2e; font-family: 'DM Sans', 'Segoe UI', sans-serif; font-size: var(--farmer-body); line-height: 1.55; }
+.farmer-workspace {
+  --farmer-caption: 12px;
+  --farmer-small: 12px;
+  --farmer-body: 15px;
+  --farmer-title: 18px;
+  --farmer-number: 24px;
+  --farmer-heading: clamp(26px, 3vw, 36px);
+  --farmer-hero: clamp(30px, 4vw, 44px);
+  --farmer-gutter: clamp(20px, 3vw, 36px);
+  --farmer-max-width: 1200px;
+  --farmer-gap: clamp(14px, 2vw, 22px);
+  --farmer-content-inset: max(var(--farmer-gutter), calc((100% - var(--farmer-max-width)) / 2 + var(--farmer-gutter)));
+  min-height: 100dvh; display: flex; flex-direction: column; background: var(--background); color: var(--text); font-family: 'DM Sans', 'Segoe UI', sans-serif; font-size: var(--farmer-body); line-height: 1.55; }
 .farmer-workspace h1, .farmer-workspace h2, .farmer-workspace h3, .farmer-workspace h4 { font-family: inherit; font-weight: 700; line-height: 1.3; }
 .farmer-workspace button { font-weight: 600; }
 .farmer-header { flex-shrink: 0; display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; background: #fff; border-bottom: 1px solid #edf0e5; }
 .farmer-brand { display: flex; align-items: center; gap: 6px; background: transparent; min-height: 44px; padding: 0; color: #294a33; }
-.farmer-brand > span { background: #214f3b; color: #e9d18c; border-radius: 10px 10px 10px 3px; padding: 6px; display: flex; }
+.farmer-brand > span { background: var(--green); color: #e9d18c; border-radius: 10px 10px 10px 3px; padding: 6px; display: flex; }
 .farmer-brand strong { font: 700 17px 'DM Sans', 'Segoe UI', sans-serif; letter-spacing: -.5px; }
 .farmer-brand small { font-size: var(--farmer-body); color: #8a9c65; }
 .farmer-avatar { width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle, #ecf0df 16px, transparent 17px); color: #657d4e; font-size: var(--farmer-body); font-weight: 700; display: grid; place-items: center; padding: 0; }
 .farmer-demo-strip { flex-shrink: 0; padding: 6px 16px; color: #67775d; font-size: var(--farmer-small); letter-spacing: .35px; background: #f3f5eb; border-bottom: 1px solid #e9eddc; }
 .farmer-demo-strip .live-dot { width: 4px; height: 4px; margin-right: 5px; }
-.farmer-main { flex: 1; min-height: 0; min-width: 0; padding: 16px; max-width: none; overflow-y: auto; scroll-padding-block: 12px; }
+.farmer-main { flex: 1; min-width: 0; width: 100%; max-width: var(--farmer-max-width); margin: 0 auto; padding: 26px var(--farmer-gutter) 36px; }
+.farmer-main:focus { outline: none; }
 .farmer-main > * { min-width: 0; }
 .farmer-main :is(button, input, select, summary, h3) { scroll-margin-block: 12px; }
 .farmer-greeting > p, .farmer-page-title > p { font-size: var(--farmer-small); letter-spacing: .8px; color: #657b50; font-weight: 700; margin-bottom: 6px; }
 .farmer-greeting h1 { font-size: var(--farmer-heading); letter-spacing: -.6px; margin-bottom: 6px; }
 .farmer-greeting > span, .farmer-page-title > span { font-size: var(--farmer-body); color: #68765f; line-height: 1.6; display: block; }
-.farmer-hero { position: relative; border-radius: 16px; overflow: hidden; margin: 18px 0 16px; background: #214f3b; min-height: 0; }
+.farmer-hero { position: relative; border-radius: 16px; overflow: hidden; margin: 18px 0 16px; background: var(--green); min-height: 0; }
 .farmer-hero > div { position: relative; z-index: 1; padding: 18px; }
 .farmer-hero > div > span { font-size: var(--farmer-small); letter-spacing: .6px; color: #cedbbe; }
 .farmer-hero h2 { color: white; font-size: var(--farmer-hero); font-weight: 700; letter-spacing: -.6px; line-height: 1.2; margin: 10px 0; }
@@ -35,15 +48,18 @@
 .farmer-categories button { display: flex; flex-direction: column; align-items: center; gap: 8px; border: 1px solid #e0e6d4; border-radius: 12px; background: #fff; color: #60744e; font-size: var(--farmer-body); line-height: 1.35; padding: 12px 4px; min-height: 68px; }
 .farmer-categories button:hover { background: #eaf0df; }
 .farmer-categories button > span { color: #819266; }
-.farmer-workspace .equipment-grid { grid-template-columns: 1fr; gap: 12px; }
-.farmer-workspace .equipment-picture { height: 128px; }
+.farmer-workspace .equipment-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--farmer-gap); }
+.farmer-workspace .equipment-card { display: flex; min-width: 0; flex-direction: column; }
+.farmer-workspace .equipment-body { display: flex; flex: 1; min-width: 0; flex-direction: column; }
+.farmer-workspace .equipment-body .location { margin-bottom: 10px; }
+.farmer-workspace .equipment-picture { aspect-ratio: 16 / 10; height: auto; min-height: 0; }
 .farmer-workspace .equipment-body { padding: 14px 14px 8px; }
 .farmer-workspace .equipment-body h3 { font-size: var(--farmer-title); }
 .farmer-workspace .equipment-body .eyebrow { font-size: var(--farmer-small); }
 .farmer-workspace .location { font-size: var(--farmer-body); }
-.farmer-workspace .card-bottom { margin-top: 10px; }
+.farmer-workspace .card-bottom { margin-top: auto; flex-wrap: wrap; gap: 2px 10px; }
 .farmer-workspace .card-bottom strong { font-size: var(--farmer-title); }
-.farmer-workspace .card-bottom .text-button { font-size: var(--farmer-body); }
+.farmer-workspace .card-bottom .text-button { font-size: var(--farmer-small); white-space: normal; text-align: start; }
 .farmer-workspace .availability { font-size: var(--farmer-small); }
 .farmer-local-note { display: flex; align-items: flex-start; gap: 10px; padding: 14px; border: 1px solid #e1e6d1; border-radius: 11px; background: #f0f3e6; margin: 20px 0; }
 .farmer-local-note svg { flex-shrink: 0; color: #81956c; }
@@ -51,9 +67,13 @@
 .farmer-local-note p { font-size: var(--farmer-body); color: #869277; line-height: 1.8; margin-top: 4px; }
 .farmer-bottom-nav { flex-shrink: 0; position: static; width: 100%; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; background: #fff; border-top: 1px solid #e0e6d7; padding: 4px 4px max(4px, env(safe-area-inset-bottom)); }
 .farmer-bottom-nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 44px; min-width: 0; padding: 4px 0; gap: 4px; color: #66765c; background: transparent; border-radius: 8px; font-size: 10.5px; line-height: 1.2; letter-spacing: 0; }
-.farmer-bottom-nav button > span { white-space: nowrap; }
+.farmer-bottom-nav button > span { max-width: 100%; overflow-wrap: anywhere; }
+.farmer-nav-icon { display: inline-flex; position: relative; }
+.farmer-nav-icon .rental-update-badge { inset-block-start: -7px; right: auto; inset-inline-start: 66%; font-weight: 700; box-shadow: 0 0 0 1px var(--surface); }
 .farmer-bottom-nav button:focus-visible { outline-offset: -3px; }
-.farmer-bottom-nav button.active { color: #315d39; background: #eff4e5; font-weight: 700; }
+.farmer-bottom-nav button { transition: background-color .15s, color .15s; }
+.farmer-bottom-nav button:hover { color: var(--green); background: var(--green-light); }
+.farmer-bottom-nav button.active { color: var(--surface); background: var(--green); font-weight: 700; }
 .farmer-page-title { margin-bottom: 16px; }
 .farmer-page-title h1 { font-size: var(--farmer-heading); letter-spacing: -.6px; margin-bottom: 6px; }
 .farmer-filters { display: grid; grid-template-columns: 1.1fr 1fr; gap: 8px; margin: 12px 0; }
@@ -61,7 +81,7 @@
 .farmer-filters select { width: 100%; font-size: var(--farmer-body); padding: 8px 6px; }
 .farmer-result-count { font-size: var(--farmer-body); color: #8b967c; margin-bottom: 12px; }
 .farmer-back { background: transparent; display: flex; align-items: center; gap: 6px; color: #6f825c; font-size: var(--farmer-body); min-height: 44px; margin: -6px 0 10px; padding: 0; }
-.farmer-detail-heading { margin-top: 18px; }
+.farmer-detail-heading { margin-top: 0; }
 .farmer-detail-heading h1 { font-size: var(--farmer-heading); margin-bottom: 8px; }
 .farmer-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; margin-top: 12px; padding-bottom: 12px; border-bottom: 1px solid #e1e6d7; }
 .farmer-price strong { font-size: var(--farmer-heading); color: #2e5937; }
@@ -75,30 +95,18 @@
 .reserved-range { display: flex; align-items: center; gap: 4px; font-size: var(--farmer-body); line-height: 1.8; color: #8a7449; background: #f5f0df; border-radius: 6px; padding: 6px; margin-bottom: 6px; }
 .reserved-range svg { flex-shrink: 0; }
 .farmer-footnote { font-size: var(--farmer-body); color: #939b87; text-align: center; margin-top: 10px; line-height: 1.8; }
-.farmer-disclaimer { font-size: var(--farmer-small); color: #a0a78f; text-align: center; margin: 20px 0 4px; line-height: 1.6; }
-.farmer-success { text-align: center; padding: 8px 0; }
-.success-mark { display: grid; place-items: center; margin: 6px auto 18px; width: 56px; height: 56px; border-radius: 50%; background: #e5edd9; color: #70954e; }
-.farmer-success .eyebrow { font-size: var(--farmer-small); letter-spacing: 1.3px; }
-.farmer-success h1 { font-size: var(--farmer-hero); margin-top: 10px; }
-.farmer-success > p:not(.eyebrow) { font-size: var(--farmer-body); color: #829071; line-height: 1.8; margin-top: 12px; }
-.success-summary { margin: 18px 0; border: 1px solid #dee6d1; background: white; border-radius: 11px; padding: 16px 12px; }
-.success-summary h2 { font-size: var(--farmer-title); margin: 10px 0 6px; }
-.success-summary p { font-size: var(--farmer-body); color: #87957c; }
-.success-summary strong { display: block; font-size: var(--farmer-heading); margin: 14px 0 4px; }
-.success-summary > span:not(.status-badge) { display: block; font-size: var(--farmer-body); color: #8a967c; }
-.success-summary small { display: block; font-size: var(--farmer-small); color: #9ba28a; border-top: 1px solid #e5ebdb; margin-top: 14px; padding-top: 12px; }
-.farmer-success .button { margin-top: 10px; }
+.farmer-disclaimer { font-size: var(--farmer-small); color: var(--muted); text-align: center; margin: 20px 0 4px; line-height: 1.6; }
 .farmer-rental-tabs { display: flex; gap: 4px; padding: 4px; background: #edf1e3; border-radius: 10px; margin: 16px 0; }
 .farmer-rental-tabs button { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; flex: 1; min-width: 0; min-height: 44px; padding: 4px 4px; border-radius: 7px; background: transparent; color: #68765f; font-size: var(--farmer-body); line-height: 1.3; }
 .farmer-rental-tabs button.active { background: white; color: #305733; box-shadow: 0 2px 4px #334d2d0a; font-weight: 700; }
 .farmer-rental-tabs button > span { background: #eaf0df; border-radius: 50%; padding: 2px 4px; font-size: var(--farmer-small); }
 .farmer-rentals { display: flex; flex-direction: column; gap: 12px; }
-.farmer-rental-card { background: white; border: 1px solid #e0e7d3; border-radius: 11px; padding: 12px; }
+.farmer-rental-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--card-radius); box-shadow: var(--card-shadow); padding: 14px; }
 .farmer-rental-card-top { display: grid; grid-template-columns: 60px minmax(0, 1fr); align-items: center; gap: 8px; }
 .farmer-rental-art { width: 60px; height: 56px; border-radius: 8px; flex-shrink: 0; }
 .farmer-rental-card h2 { font-size: var(--farmer-title); margin: 6px 0; }
-.farmer-rental-card-top p { font-size: var(--farmer-small); color: #8b987c; }
-.farmer-rental-dates { display: flex; align-items: center; gap: 6px; color: #798d66; font-size: var(--farmer-body); margin: 12px 0 8px; line-height: 1.7; }
+.farmer-rental-card-top p { font-size: var(--farmer-small); color: var(--muted); }
+.farmer-rental-dates { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--farmer-body); margin: 12px 0 8px; line-height: 1.7; }
 .farmer-rental-dates svg { flex-shrink: 0; }
 .farmer-rental-bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; border-top: 1px solid #edf1e4; padding-top: 6px; }
 .farmer-rental-bottom strong { font-size: var(--farmer-number); color: #305838; }
@@ -109,7 +117,7 @@
 .approval-prompt strong { display: block; font-size: var(--farmer-body); margin-top: 4px; }
 .farmer-booking-title { background: white; border: 1px solid #e1e7d7; border-radius: 10px; padding: 14px; margin-bottom: 16px; }
 .farmer-booking-title h2 { font-size: var(--farmer-number); margin: 10px 0 6px; }
-.farmer-booking-title p { font-size: var(--farmer-body); color: #8b977f; }
+.farmer-booking-title p { font-size: var(--farmer-body); color: var(--muted); }
 .rental-progress { background: white; border: 1px solid #e0e7d3; border-radius: 11px; padding: 14px; margin: 18px 0; }
 .rental-progress h2 { font-size: var(--farmer-title); }
 .rental-progress ol { list-style: none; margin: 16px 0 0; padding: 0; }
@@ -140,13 +148,11 @@
 .farmer-workspace .booking-summary dt { font-size: var(--farmer-body); color: #68765f; }
 .farmer-workspace .booking-summary dd { font-size: var(--farmer-body); }
 .farmer-workspace .location, .farmer-result-count, .farmer-footnote, .farmer-local-note p { color: #68765f; }
-.farmer-workspace .booking-steps { font-size: var(--farmer-body); gap: 6px; flex-wrap: wrap; }
 .farmer-workspace .form-intro h3 { font-size: var(--farmer-title); }
 .farmer-workspace .form-intro p { font-size: var(--farmer-body); line-height: 1.6; }
-.farmer-workspace .detail-owner p { font-size: var(--farmer-title); line-height: 1.5; }
-.farmer-workspace .status-badge { font-size: var(--farmer-body); }
+.farmer-workspace .detail-owner p { font-size: var(--farmer-body); line-height: 1.5; }
 
-.farmer-account-card { background: #fff; border: 1px solid #e0e7d3; border-radius: 14px; padding: 16px; margin-bottom: 12px; }
+.farmer-account-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--card-radius); box-shadow: var(--card-shadow); padding: 16px; margin-bottom: 12px; }
 .farmer-account-card h2 { font-size: var(--farmer-title); margin-bottom: 8px; }
 .farmer-account-card p { font-size: var(--farmer-body); color: #68765f; line-height: 1.7; }
 .farmer-account-card p + p { margin-top: 10px; }
@@ -167,12 +173,10 @@
 .farmer-help-details ol { padding-left: 20px; margin: 10px 0 0; font-size: var(--farmer-body); color: #68765f; }
 .farmer-help-details li + li { margin-top: 8px; }
 
-@media(min-width: 601px) { .farmer-workspace .farmer-main { padding-inline: 25px; } }
-@media(max-width: 350px) { .farmer-main { padding-inline: 15px; } .farmer-greeting h1 { font-size: 20px; } .farmer-categories button { font-size: var(--farmer-small); min-height: 68px; } .farmer-section-heading h2 { font-size: var(--farmer-body); } .farmer-filters { grid-template-columns: 1fr; } .farmer-bottom-nav { padding-inline: 3px; gap: 0; } .farmer-bottom-nav button { font-size: clamp(9px, 3.5vw, 10px); } }
 
 
 /* Shared components use the same compact mobile scale. */
-.farmer-workspace h1, .farmer-detail-heading h1, .farmer-success h1 { font-size: var(--farmer-heading); }
+.farmer-workspace h1, .farmer-detail-heading h1 { font-size: var(--farmer-heading); }
 .farmer-workspace h2, .farmer-workspace h3 { font-size: var(--farmer-title); }
 .farmer-hero h2 { font-size: var(--farmer-hero); }
 .farmer-workspace svg:not(.equipment-art):not(.field-art) { width: 18px; height: 18px; flex-shrink: 0; }
@@ -180,11 +184,10 @@
 .farmer-workspace input, .farmer-workspace select { min-height: 44px; font-size: var(--farmer-body); }
 .farmer-workspace .button { min-height: 44px; font-size: var(--farmer-body); padding: 10px 12px; }
 .farmer-workspace .text-button { font-size: var(--farmer-small); gap: 5px; }
-.farmer-workspace .detail-picture { height: 146px; }
+.farmer-workspace .detail-picture { height: clamp(220px, 37vw, 380px); }
 .farmer-workspace .equipment-card:hover { transform: none; }
 .farmer-workspace .small-icon { width: 32px; height: 32px; }
 .farmer-workspace .empty-icon { width: 44px; height: 44px; }
-.farmer-workspace .success-mark svg { width: 24px; height: 24px; }
 .farmer-workspace .rental-progress li svg { width: 14px; height: 14px; }
 .farmer-workspace .form-intro { gap: 8px; margin-bottom: 16px; }
 .farmer-workspace .form-intro > div, .farmer-workspace .detail-owner > div { min-width: 0; }
@@ -199,14 +202,13 @@
 .farmer-workspace .estimate > div > strong { flex-shrink: 0; }
 .farmer-workspace .estimate-total strong { font-size: 20px; }
 .farmer-workspace .review-note { padding: 10px; margin: 12px 0; line-height: 1.5; }
-.farmer-workspace .booking-steps { padding: 8px; margin-bottom: 16px; font-size: var(--farmer-caption); }
 .farmer-workspace .booking-summary { padding: 12px; margin-bottom: 16px; }
 .farmer-workspace .booking-summary > div { margin-bottom: 12px; gap: 4px; }
 .farmer-workspace .booking-summary > div:last-child { margin-bottom: 0; }
-.farmer-workspace .duration-field, .farmer-workspace .pickup-field { margin: 12px 0; }
+.farmer-workspace .pickup-field { margin: 12px 0; }
 .farmer-workspace .form-actions { gap: 8px; margin-top: 14px; }
 .farmer-workspace .availability-result, .farmer-workspace .reserved-dates, .farmer-workspace .form-error { font-size: var(--farmer-small); padding: 10px; }
-.farmer-workspace .status-badge { display: inline-block; max-width: 100%; white-space: normal; font-size: var(--farmer-caption); }
+.farmer-workspace .status-badge { font-size: 11px; }
 .farmer-categories button { font-size: var(--farmer-caption); line-height: 1.35; }
 .farmer-header { padding-block: 4px; }
 .farmer-demo-strip { padding-block: 5px; }
@@ -222,15 +224,126 @@
 .farmer-profile-form h2 { font-size: var(--farmer-title); }
 .farmer-profile-form label, .delivery-fields label { display: flex; flex-direction: column; gap: 7px; }
 .farmer-profile-form input { width: 100%; }
+.farmer-booking-fields > .help-text { margin: 8px 0 14px; }
+.rental-form .reserved-dates summary { font-weight: 700; cursor: pointer; }
 .rental-farmer-summary { padding: 14px; background: #f1f5e9; border: 1px solid #e1e8d5; border-radius: 10px; margin-bottom: 18px; }
 .rental-farmer-summary h3 { font-size: var(--farmer-title); margin-bottom: 7px; }
+.rental-farmer-summary label { margin-block: 8px; }
+.delivery-fields .booking-address-option { flex-direction: row; align-items: center; margin-block: 12px; }
+.rental-form .delivery-fields .booking-address-option input { min-height: auto; }
 .rental-farmer-summary p { font-size: var(--farmer-body); line-height: 1.7; overflow-wrap: anywhere; }
 .delivery-fields { border: 1px solid #e1e8d5; border-radius: 10px; padding: 14px; min-width: 0; margin: 16px 0; }
 .delivery-fields legend { font-size: var(--farmer-body); font-weight: 700; padding: 0 5px; }
 .delivery-fields label + label { margin-top: 14px; }
 .rental-contact-details dd, .farmer-profile-card h2 { overflow-wrap: anywhere; }
-@media(max-width: 350px) {
- .farmer-workspace { --farmer-heading: 20px; --farmer-hero: 22px; }
- .farmer-main { padding: 12px; }
- .farmer-hero > div { padding: 14px; }
+
+.farmer-workspace :is(input, textarea, select) { max-width: 100%; font-size: 16px; }
+.farmer-brand, .farmer-header-actions { flex-shrink: 0; }
+.farmer-header { order: -3; min-height: 64px; gap: 12px; padding: 8px var(--farmer-content-inset); }
+.farmer-brand strong { font-size: 21px; }
+.farmer-demo-strip { order: -2; padding: 6px var(--farmer-content-inset); }
+.farmer-bottom-nav { order: -1; position: sticky; top: 0; z-index: 30; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 6px var(--farmer-gutter); gap: 6px; border: 0; border-bottom: 1px solid var(--border); }
+.farmer-bottom-nav button { flex-direction: row; padding: 7px 8px; font-size: 13px; gap: 8px; }
+.farmer-nav-heading { display: none; }
+.farmer-hero { min-height: 0; margin-block: 18px; }
+.farmer-hero h2 { font-size: var(--farmer-hero); }
+.farmer-hero > div { max-width: min(72%, 610px); padding: clamp(22px, 3vw, 34px); }
+.farmer-categories { gap: 10px; }
+.farmer-categories button { justify-content: center; min-width: 0; min-height: 80px; padding: 10px 6px; overflow-wrap: anywhere; }
+.farmer-search { width: 100%; min-width: 0; color: var(--muted); border-color: var(--border); }
+.farmer-search input { flex: 1; min-width: 0; }
+.farmer-catalog-toolbar { margin-bottom: 12px; }
+.farmer-catalog-toolbar .farmer-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 12px 0 0; }
+.farmer-section-heading { flex-wrap: wrap; gap: 4px 12px; }
+.farmer-section-heading .text-button { flex-shrink: 1; text-align: start; }
+.farmer-detail-media, .farmer-detail-info { min-width: 0; }
+.farmer-detail-media { margin-bottom: 16px; }
+.farmer-back svg { flex: none; }
+.farmer-booking-grid > *, .farmer-rental-detail > *, .farmer-profile-layout > * { min-width: 0; }
+.farmer-workspace .booking-summary { border-color: var(--border); border-radius: var(--card-radius); }
+.farmer-workspace .booking-summary > div { min-width: 0; }
+.farmer-rental-detail .rental-history { margin-top: 0; }
+.farmer-account-card .button:not(.full-width) { margin-top: 12px; }
+.farmer-workspace .farmer-profile-form > .help-text { margin: 0; }
+.farmer-profile-fields { display: grid; gap: 14px; }
+
+@media (min-width: 601px) {
+  .farmer-catalog-toolbar { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: end; gap: 12px; }
+  .farmer-catalog-toolbar .farmer-filters { margin: 0; }
+  .farmer-search { min-height: 46px; }
+  .farmer-profile-fields, .farmer-rental-overview .booking-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .farmer-profile-fields > :last-child { grid-column: 1 / -1; }
+  .farmer-rental-overview .booking-summary > div { margin: 0; }
+  .farmer-rentals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--farmer-gap); }
+  .farmer-rental-card { display: flex; flex-direction: column; padding: 16px; }
+  .farmer-rental-bottom { margin-top: auto; }
+  .farmer-rental-card > .button { margin-top: 6px; }
+  .farmer-rental-dates { align-items: flex-start; }
+  .farmer-rental-dates svg { margin-top: 3px; }
+  .farmer-workspace .farmer-screen-booking .rental-form { background: var(--surface); border: 1px solid var(--border); border-radius: var(--card-radius); box-shadow: var(--card-shadow); padding: clamp(16px, 2.5vw, 24px); }
+  .farmer-settings-grid { display: grid; align-items: start; grid-template-columns: minmax(0, .85fr) minmax(0, 1.35fr); gap: var(--farmer-gap); }
+  .farmer-settings-grid > .farmer-account-card { margin: 0; }
+  .farmer-settings-controls { grid-row: 1 / span 2; }
+  .farmer-settings-controls .farmer-account-card { margin-bottom: 12px; }
+  .farmer-settings-grid > section:last-child { grid-column: 2; }
+  .farmer-screen-notifications .section-heading { flex-wrap: wrap; gap: 6px 16px; }
+  .farmer-screen-notifications .notification-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .farmer-screen-notifications .notification-card { min-width: 0; display: flex; flex-direction: column; }
+  .farmer-screen-notifications .notification-card > div { margin-top: auto; padding-top: 6px; }
+}
+
+@media (min-width: 820px) {
+  .farmer-equipment-detail, .farmer-booking-grid, .farmer-rental-detail { display: grid; align-items: start; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: var(--farmer-gap); }
+  .farmer-detail-media { margin-bottom: 0; }
+  .farmer-equipment-detail .detail-picture { height: auto; aspect-ratio: 4 / 3; }
+  .farmer-detail-info { background: var(--surface); border: 1px solid var(--border); box-shadow: var(--card-shadow); border-radius: var(--card-radius); padding: clamp(16px, 2vw, 24px); }
+  .farmer-detail-info .farmer-detail-heading h1 { font-size: clamp(24px, 3vw, 34px); }
+  .farmer-detail-info .detail-owner { align-items: flex-start; }
+  .farmer-detail-info .farmer-detail-section, .farmer-detail-info .spec-list { margin-block: 12px; }
+  .farmer-booking-grid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+  .farmer-booking-review { padding-inline-start: var(--farmer-gap); border-inline-start: 1px solid var(--border); }
+  .farmer-booking-review > .button { width: 100%; margin-top: 8px; }
+  .farmer-profile-layout { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.35fr); align-items: start; gap: var(--farmer-gap); }
+  .farmer-profile-layout .farmer-profile-form { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
+  .farmer-profile-identity .farmer-account-card { margin-bottom: 0; }
+  .farmer-profile-overview .farmer-section { margin-top: 0; }
+  .farmer-profile-overview .farmer-account-card { margin: 14px 0 0; }
+}
+
+@media (min-width: 1025px) {
+  .farmer-workspace {
+    display: grid;
+    grid-template-columns: clamp(188px, 17vw, 230px) minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas: "navigation header" "navigation community" "navigation content";
+  }
+  .farmer-header { grid-area: header; }
+  .farmer-demo-strip { grid-area: community; }
+  .farmer-main { grid-area: content; }
+  .farmer-bottom-nav { grid-area: navigation; align-self: start; display: flex; flex-direction: column; gap: 4px; height: 100dvh; overflow: auto; padding: 20px 14px; border: 0; border-inline-end: 1px solid var(--border); }
+  .farmer-bottom-nav button { flex-shrink: 0; width: 100%; justify-content: flex-start; padding: 8px 12px; gap: 12px; text-align: start; }
+  .farmer-nav-heading { display: block; margin: 4px 12px 12px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .7px; }
+  .farmer-workspace .equipment-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .farmer-workspace .farmer-featured-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .farmer-workspace .farmer-detail-info .spec-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .farmer-featured-grid .equipment-picture { max-height: 260px; }
+  .farmer-categories { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+
+@media (max-width: 600px) {
+  .farmer-workspace { --farmer-gutter: 16px; --farmer-body: 14px; --farmer-title: 17px; --farmer-heading: 27px; --farmer-hero: 30px; padding-bottom: calc(82px + env(safe-area-inset-bottom)); }
+  .farmer-header { min-height: 56px; }
+  .farmer-brand strong { font-size: 19px; }
+  .farmer-main { padding-block: 20px; }
+  .farmer-hero > div { max-width: 92%; }
+  .farmer-workspace .equipment-grid { grid-template-columns: minmax(0, 1fr); }
+  .farmer-bottom-nav { order: initial; position: fixed; inset: auto 0 0; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 6px 4px max(6px, env(safe-area-inset-bottom)); gap: 2px; border: 0; border-top: 1px solid var(--border); }
+  .farmer-bottom-nav button { flex-direction: column; min-height: 52px; padding: 7px 2px; gap: 4px; font-size: 11px; }
+  .farmer-main :is(button, input, select, summary) { scroll-margin-bottom: calc(82px + env(safe-area-inset-bottom)); }
+}
+
+@media (max-width: 350px) {
+  .farmer-workspace { --farmer-gutter: 12px; --farmer-heading: 24px; --farmer-hero: 27px; }
+  .farmer-bottom-nav button { font-size: 10px; }
+  .farmer-catalog-toolbar .farmer-filters { grid-template-columns: minmax(0, 1fr); }
 }
