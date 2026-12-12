@@ -36,7 +36,19 @@ const adminSettings = user => {
     },
   }
 }
-const sessionToken = req => /(?:^|;\s*)agriequip_session=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie ?? '')?.[1]
+const sessionCookieBase = 'agriequip_session'
+const tabSessionHeader = 'x-agriequip-tab'
+function sessionCookieName(req) {
+  const tab = req.headers[tabSessionHeader]
+  if (tab === undefined) return sessionCookieBase
+  if (typeof tab !== 'string' || !/^[a-f0-9]{32}$/.test(tab)) throw new AppError('Invalid browser tab session.', 400)
+  return sessionCookieBase + '_' + tab
+}
+
+function sessionToken(req, name = sessionCookieName(req)) {
+  const value = (req.headers.cookie ?? '').split(';').map(cookie => cookie.trim()).find(cookie => cookie.startsWith(name + '='))?.slice(name.length + 1)
+  return value && /^[a-f0-9]{64}$/.test(value) ? value : undefined
+}
 const mimeTypes = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.ico': 'image/x-icon' }
 
 export function createApplication({ databasePath, adminEmail = 'admin@agriequip.ph', adminPassword, secureCookies = false, appOrigin = '', staticDir = '', allowDemonstrationData = false }) {
@@ -61,15 +73,17 @@ export function createApplication({ databasePath, adminEmail = 'admin@agriequip.
       return result
     } catch (error) { db.exec('ROLLBACK'); throw error }
   }
-  const currentUser = req => {
-    const token = sessionToken(req)
+  const currentUser = (req, token = sessionToken(req)) => {
     return token ? db.prepare('SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?').get(hash(token), Date.now()) : undefined
   }
-  const session = (res, user) => {
+  const session = (req, res, user) => {
+    const name = sessionCookieName(req)
+    const previous = sessionToken(req, name)
+    if (previous) db.prepare('DELETE FROM sessions WHERE token_hash=?').run(hash(previous))
     const token = randomBytes(32).toString('hex')
     db.prepare('DELETE FROM sessions WHERE expires_at<=?').run(Date.now())
     db.prepare('INSERT INTO sessions VALUES (?,?,?)').run(hash(token), user.id, Date.now() + 7 * 86400000)
-    res.setHeader('Set-Cookie', `agriequip_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800${secureCookies ? '; Secure' : ''}`)
+    res.setHeader('Set-Cookie', `${name}=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800${secureCookies ? '; Secure' : ''}`)
   }
   const state = user => ({
     user: publicUser(user), demonstrationData, revision: db.prepare('SELECT revision FROM metadata WHERE id=1').get().revision,
@@ -144,6 +158,7 @@ export function createApplication({ databasePath, adminEmail = 'admin@agriequip.
         if (method === 'GET' && path === '/api/health') return reply(res, { ok: true })
         if (method === 'GET' && path === '/api/session') { const user = currentUser(req); return reply(res, { user: user ? publicUser(user) : null }) }
         if (method === 'POST' && ['/api/auth/register', '/api/auth/login'].includes(path)) {
+          sessionCookieName(req)
           rateLimit(req)
           const input = await body(req)
           let user
@@ -163,10 +178,17 @@ export function createApplication({ databasePath, adminEmail = 'admin@agriequip.
             const valid = verifyPassword(pass, user?.password_hash ?? dummyHash)
             if (!user || !valid) throw new AppError('Incorrect email/mobile number or password.', 401)
           }
-          session(res, user)
+          session(req, res, user)
           return reply(res, { state: state(user) })
         }
-        const user = currentUser(req)
+        const selectedToken = sessionToken(req)
+        // An image element cannot send a tab header. Catalog photos are readable by any
+        // signed-in account, so allow a valid scoped cookie only for this image route.
+        const imageRequest = method === 'GET' && /^\/api\/images\/[a-f0-9-]+$/.test(path)
+        const scopedImageTokens = imageRequest && req.headers[tabSessionHeader] === undefined
+          ? Array.from((req.headers.cookie ?? '').matchAll(/(?:^|;\s*)agriequip_session_[a-f0-9]{32}=([a-f0-9]{64})(?=;|$)/g), match => match[1])
+          : []
+        const user = currentUser(req, selectedToken) ?? scopedImageTokens.map(token => currentUser(req, token)).find(Boolean)
         if (!user) throw new AppError('Please sign in to continue.', 401)
         if (method === 'GET' && path === '/api/state') return reply(res, { state: state(user) })
         if (method === 'GET' && /^\/api\/rentals\/[^/]+$/.test(path)) {
@@ -181,9 +203,8 @@ export function createApplication({ databasePath, adminEmail = 'admin@agriequip.
         }
         const input = method === 'GET' ? {} : await body(req)
         if (method === 'POST' && path === '/api/auth/logout') {
-          const token = /agriequip_session=([a-f0-9]{64})/.exec(req.headers.cookie ?? '')?.[1]
-          if (token) db.prepare('DELETE FROM sessions WHERE token_hash=?').run(hash(token))
-          res.setHeader('Set-Cookie', `agriequip_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${secureCookies ? '; Secure' : ''}`)
+          if (selectedToken) db.prepare('DELETE FROM sessions WHERE token_hash=?').run(hash(selectedToken))
+          res.setHeader('Set-Cookie', `${sessionCookieName(req)}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${secureCookies ? '; Secure' : ''}`)
           return reply(res, { ok: true })
         }
         let rental

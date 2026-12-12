@@ -14,7 +14,7 @@ npm.cmd run demo:seed
 npm.cmd run demo:start
 ```
 
-Open **http://127.0.0.1:3002** on the demo computer. Use a separate browser profile or an incognito window to show both roles. Generated sign-ins are in **data/agriequip-demo-accounts.txt**, outside Git. Use **Isabela de la Cruz (Demo)** for the farmer walkthrough and the demo administrator for approvals.
+Open **http://127.0.0.1:3002** on the demo computer. Open a fresh tab for each role and sign in separately. Generated sign-ins are in **data/agriequip-demo-accounts.txt**, outside Git. Use **Isabela de la Cruz (Demo)** for the farmer walkthrough and the demo administrator for approvals.
 
 - **Rental requests.** All seven statuses are represented. The pending Hand Tractor request and approved Power Tiller request are ready to advance.
 - **Transactions.** Confirmed, active, completed, and cancelled rentals feed the existing transaction view. All amounts are estimates.
@@ -50,6 +50,6 @@ An administrator cannot submit a farmer rental request. Screen size changes the 
 
 ## Shared records
 
-All operational records are stored in the server database. Sign in on different devices to see the same account's records. Use a separate browser profile or incognito window to show another account simultaneously. Data from the old browser simulation is not automatically migrated.
+All operational records are stored in the server database. Sign in on different devices to see the same account's records. Use a fresh tab to show another account simultaneously. Data from the old browser simulation is not automatically migrated.
 
 The starting catalog is fictional. Online payments and external messaging providers are not connected. A Node server with persistent storage is required; GitHub Pages alone cannot host the complete application.

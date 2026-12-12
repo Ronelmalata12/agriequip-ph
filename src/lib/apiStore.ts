@@ -12,10 +12,24 @@ const listeners = new Set<() => void>()
 const emit = (next: Snapshot) => { snapshot = next; listeners.forEach(listener => listener()) }
 export const getServerState = () => snapshot
 export const useServerState = () => useSyncExternalStore(listener => { listeners.add(listener); return () => { listeners.delete(listener) } }, getServerState)
+// The tab key selects an HttpOnly cookie. It cannot authenticate without that cookie.
+const tabStorageKey = 'agriequip.sessionTab'
+function browserTabKey() {
+  try {
+    const saved = sessionStorage.getItem(tabStorageKey)
+    if (saved && /^[a-f0-9]{32}$/.test(saved)) return saved
+    const key = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')
+    sessionStorage.setItem(tabStorageKey, key)
+    return key
+  } catch {
+    return ''
+  }
+}
+const tabKey = browserTabKey()
 class RequestError extends Error { status: number; constructor(message: string, status: number) { super(message); this.status = status } }
 async function send(path: string, method = 'GET', data?: unknown) {
   let response: Response
-  try { response = await fetch(`/api${path}`, { method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-AgriEquip-Client': 'web' }, body: data === undefined ? undefined : JSON.stringify(data), signal: AbortSignal.timeout(15000) }) }
+  try { response = await fetch(`/api${path}`, { method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-AgriEquip-Client': 'web', ...(tabKey && { 'X-AgriEquip-Tab': tabKey }) }, body: data === undefined ? undefined : JSON.stringify(data), signal: AbortSignal.timeout(15000) }) }
   catch { throw new RequestError('Cannot reach the server. Check your connection and try again.', 0) }
   const result = await response.json().catch(() => ({}))
   if (!response.ok) throw new RequestError(result.error || 'The request could not be completed.', response.status)

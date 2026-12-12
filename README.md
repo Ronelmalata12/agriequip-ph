@@ -33,7 +33,7 @@ This starts both the API and Vite. Open the URL Vite prints, normally **http://l
 
 - **Farmer:** choose **New farmer? Create an account**. Enter a name, Philippine mobile number, barangay, farm location, and password. The mobile number is the sign-in identifier. A changed profile contact number becomes the new sign-in identifier.
 - **Administrator:** sign in with the configured administrator email and password. Administrator accounts cannot be created through public registration.
-- **Different accounts:** use separate browser profiles or an incognito window when demonstrating farmer and administrator accounts together. One browser session has one signed-in account.
+- **Different accounts:** open a fresh tab for each account and sign in separately. Refresh keeps the account for that tab, and signing out affects that tab. A duplicated tab may inherit the original tab's session. Accounts share the same rental database.
 - **Existing prototype data:** old localStorage records and presentation accounts are not imported. They lack verified account ownership. They remain untouched in browser storage. New server accounts and requests start independently.
 
 Farmers search/filter the catalog, view details, choose rental dates and pickup/delivery, review the estimate, and submit a request. Administrators approve or reject it. The farmer confirms an approved booking in My Rentals. Administrators record pickup checks to mark it Active, then return checks to mark it Completed. Cancellations and rejections require a reason; status history is retained.

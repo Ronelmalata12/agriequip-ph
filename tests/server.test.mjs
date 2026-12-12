@@ -288,3 +288,93 @@ test('Handover derives parties and inventory and verifies safe pickup and return
   assert.equal(plainReturn.status, 200)
   assert.equal(plainReturn.body.rental.returnCheck.accessoriesStatus, undefined)
 })
+
+test('Tab-scoped cookies keep authentication and logout separate while sharing rentals', async t => {
+  const app = await start(':memory:')
+  t.after(() => app.close())
+  const cookies = new Map()
+  const adminTab = 'a'.repeat(32), farmerTab = 'b'.repeat(32), emptyTab = 'c'.repeat(32)
+  const otherTab = 'd'.repeat(32)
+
+  async function send(tab, path, method = 'GET', data, extraHeaders = {}) {
+    const response = await fetch(app.base + '/api' + path, {
+      method,
+      headers: {
+        'Content-Type': 'application/json', 'X-AgriEquip-Client': 'web',
+        Cookie: [...cookies.values()].join('; '),
+        ...(tab === undefined ? {} : { 'X-AgriEquip-Tab': tab }),
+        ...extraHeaders,
+      },
+      body: data === undefined ? undefined : JSON.stringify(data),
+    })
+    const cookie = response.headers.get('set-cookie')
+    if (cookie) {
+      const pair = cookie.split(';')[0]
+      const name = pair.split('=')[0]
+      if (cookie.includes('Max-Age=0')) cookies.delete(name)
+      else cookies.set(name, pair)
+    }
+    const result = response.headers.get('content-type')?.includes('json') ? await response.json() : undefined
+    return { status: response.status, result, cookie }
+  }
+
+  const adminLogin = { identifier: 'admin@agriequip.ph', password: adminPassword }
+  const admin = await send(adminTab, '/auth/login', 'POST', adminLogin)
+  assert.equal(admin.status, 200)
+  assert.match(admin.cookie, /^agriequip_session_a{32}=[a-f0-9]{64}; HttpOnly; SameSite=Lax; Path=\/; Max-Age=604800$/)
+  assert.equal((await send(emptyTab, '/state')).status, 401)
+  assert.equal((await send(undefined, '/state')).status, 401)
+  assert.equal((await send('invalid', '/session')).status, 400)
+  assert.equal((await send(adminTab, '/auth/login', 'POST', adminLogin, { Origin: 'https://foreign.example' })).status, 403)
+
+  const details = farmer('96', 'Separate Tabs Farmer')
+  assert.equal((await send(farmerTab, '/auth/register', 'POST', details)).status, 200)
+  assert.equal((await send(farmerTab, '/session')).result.user.role, 'Farmer')
+  assert.equal((await send(adminTab, '/session')).result.user.role, 'Admin')
+  assert.equal((await send(farmerTab, '/state')).result.state.adminSettings, null)
+  assert.equal((await send(farmerTab, '/admin/profile', 'PUT', { name: 'Invalid' })).status, 403)
+
+  const created = await send(farmerTab, '/rentals', 'POST', {
+    equipmentId: 'hand-tractor', startDate: day(1), endDate: day(1), pickup: 'Self pickup',
+  })
+  assert.equal(created.status, 200)
+  const id = created.result.rental.id
+  const transition = '/rentals/' + id + '/status'
+  assert.equal((await send(farmerTab, transition, 'PATCH', { status: 'Approved' })).status, 403)
+  assert.equal((await send(adminTab, transition, 'PATCH', { status: 'Approved' })).status, 200)
+  assert.equal((await send(adminTab, transition, 'PATCH', { status: 'Confirmed' })).status, 403)
+  assert.equal((await send(farmerTab, '/state')).result.state.rentals[0].status, 'Approved')
+  assert.equal((await send(farmerTab, transition, 'PATCH', { status: 'Confirmed' })).status, 200)
+  assert.equal((await send(adminTab, '/state')).result.state.rentals[0].status, 'Confirmed')
+
+  assert.equal((await send(undefined, '/auth/login', 'POST', adminLogin)).status, 200)
+  assert.equal((await send(emptyTab, '/state')).status, 401, 'A tab must never fall back to the old shared account')
+  assert.equal((await send(otherTab, '/auth/login', 'POST', adminLogin)).status, 200)
+  assert.equal((await send(adminTab, '/admin/sessions', 'PUT', { currentPassword: adminPassword })).status, 200)
+  assert.equal((await send(otherTab, '/state')).status, 401)
+  assert.equal((await send(undefined, '/state')).status, 401)
+  assert.equal((await send(farmerTab, '/state')).status, 200)
+  assert.equal((await send(adminTab, '/state')).status, 200)
+
+  const catalog = (await send(adminTab, '/state')).result.state
+  const equipment = catalog.equipment.find(item => item.id === 'hand-tractor')
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j4l8AAAAASUVORK5CYII='
+  const updated = await send(adminTab, '/equipment/hand-tractor', 'PUT', { ...equipment, photo: png })
+  assert.equal(updated.status, 200)
+  const image = updated.result.state.equipment.find(item => item.id === 'hand-tractor').photo.replace('/api', '')
+  assert.equal((await send(undefined, image)).status, 200, 'Native image requests accept a valid scoped cookie')
+  assert.equal((await send(emptyTab, image)).status, 401)
+  assert.equal((await send(undefined, image, 'GET', undefined, { Cookie: '' })).status, 401)
+
+  const previousCookie = cookies.get('agriequip_session_' + farmerTab)
+  const signedOut = await send(farmerTab, '/auth/logout', 'POST', {})
+  assert.equal(signedOut.status, 200)
+  assert.match(signedOut.cookie, /^agriequip_session_b{32}=; .*Max-Age=0/)
+  assert.equal((await send(farmerTab, '/session')).result.user, null)
+  assert.equal((await send(farmerTab, '/state', 'GET', undefined, { Cookie: previousCookie })).status, 401)
+  assert.equal((await send(adminTab, '/state')).result.state.user.role, 'Admin')
+  assert.equal((await send(farmerTab, '/auth/login', 'POST', { identifier: details.contact, password: details.password })).status, 200)
+  assert.equal((await send(adminTab, '/auth/logout', 'POST', {})).status, 200)
+  assert.equal((await send(adminTab, '/state')).status, 401)
+  assert.equal((await send(farmerTab, '/state')).result.state.rentals[0].status, 'Confirmed')
+})
